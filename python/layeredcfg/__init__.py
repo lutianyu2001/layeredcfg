@@ -6,8 +6,10 @@ taken from the highest layer that has one,
     defaults (the TOML file) < the user's TOML files < env-style files < the environment < overrides (the command line)
 
 and converted to its default's type; a value that does not convert is an error, not a guess. Any layer but the
-defaults and the overrides can be turned off (`disabled=`). The core is Rust
-(`layeredcfg._core`); this module is its Python face: attribute access (`config.server.port`), Python's exceptions,
+defaults and the overrides can be turned off (`disabled=`). A text setting's value may refer to entries of pass, the
+standard Unix password manager, in every layer but the defaults: the whole value `ref+pass://<entry>`, or
+`{ref+pass://<entry>}` anywhere in it, each ending in `#<line>` or `#<field>` for a line other than the first. The
+core is Rust (`layeredcfg._core`); this module is its Python face: attribute access (`config.server.port`), Python's exceptions,
 and the messages they carry, which a program can give in its own words.
 """
 
@@ -30,6 +32,7 @@ __all__ = [
     "FileOnlyKey",
     "InvalidValue",
     "NotPersisted",
+    "PassError",
     "Section",
     "UnknownKey",
     "find_upward",
@@ -38,13 +41,18 @@ __all__ = [
 # The messages of the errors, each a str.format template or a callable, given the fields as keywords: key, raw (the
 # value as given), expected (the type's name), variable (the setting's name in the environment and the files), file
 # (the name of the file written into, or of the file a problem is in), allowed and allowed_keys (the settings persist
-# may write, joined and as a list), error (a problem's invalid_value message). The raw value of a secret setting is
-# given as the text *** (whose repr is *** too).
+# may write, joined and as a list), error (a problem's own message), entry (the entry of pass), fragment (what follows
+# the reference's last #, or None), failure (why it could not be read: unclosed, bad_entry, bad_fragment, not_started,
+# failed, timed_out, not_utf8, no_line, no_field) and reason (that, in words, with what pass wrote to its standard
+# error). The raw value of a secret setting is given as the text *** (whose repr is *** too); a
+# value read from pass is never given.
 MESSAGES: dict[str, str | Callable[..., str]] = {
     "unknown_key": "unknown setting: {key}",
     "invalid_value": "invalid value for {key}: {raw!r} (expected {expected})",
     "file_only": "{key} cannot be set on the command line: set {variable} in {file} or in the environment",
     "not_persisted": "{key} cannot be changed here (these can: {allowed})",
+    "pass_error": "cannot read {key} from the pass entry {entry!r}: {reason}",
+    "pass_unclosed": "cannot read {key} from pass: {reason}",
     "problem_env": "{error}, written in the environment variable {variable}",
     "problem_file": "{error}, written in {variable} of {file}",
 }
@@ -99,6 +107,22 @@ class BadUserFile(ConfigError, ValueError):
     message says the file, the line and the column; `key` is the setting, when there is one."""
 
 
+class PassError(ConfigError):
+    """A value that refers to pass and cannot be read from it: `failure` says why (unclosed, bad_entry, bad_fragment,
+    not_started, failed, timed_out, not_utf8, no_line, no_field), `reason` says it in words with what pass wrote to its
+    standard error, `entry` is the entry (None for unclosed) and `fragment` what follows the reference's last `#` (None
+    when it has none)."""
+
+    def __init__(
+        self, message: str, key: str, entry: str | None, fragment: str | None, failure: str, reason: str
+    ) -> None:
+        super().__init__(message, key)
+        self.entry = entry
+        self.fragment = fragment
+        self.failure = failure
+        self.reason = reason
+
+
 class Section:
     """Attribute view of one TOML table: `config.server`, then `config.server.port`."""
 
@@ -128,7 +152,23 @@ class Config:
     `persisted` ones can be written with `persist`, `secret` ones are masked by `shown` and in the messages of errors.
     `disabled` turns layers off by their names: "user", "file", "env" (the environment is still read for `~` and for
     `${NAME}` in the files). `environ` is the environment (`os.environ`); `messages` replaces messages of `MESSAGES` by
-    kind.
+    kind. `pass_program` reads an entry of pass (`<program> show <entry>`: "pass" on the process's PATH by default, or
+    another store with the same command line, or a path to a program), and `pass_timeout` is how many seconds it may
+    take (30 by default). `pass_references=False` turns references to pass off.
+
+    A text setting's value may refer to entries of pass in the environment, the env-style files, the user's TOML files
+    and the overrides: the whole value `ref+pass://<entry>`, or `{ref+pass://<entry>}` anywhere in it, which
+    `{{ref+pass://` writes as text. A reference gives the first line `pass show <entry>` writes, or with `#<n>` its line
+    n and with `#<field>` the value of its line `<field>: <value>`; the fragment is split off at the last `#`. An entry
+    is read when a value that refers to it is first asked for and kept until `reload_files` (other Python threads wait
+    while pass runs); what it gives is not looked at for references. A value that refers to pass is masked by `shown`
+    without pass being run, and never given in a message; the entry's name is given in full. A default that refers to
+    pass is refused.
+
+    With references on, whoever can give a text setting a value (the environment, the files, what the program passes
+    to `set` and `persist`) can read any entry of the store the process can read: a program that takes values from a
+    party it trusts less than its user passes `pass_references=False`. Then `ref+pass://` and `{ref+pass://` are text
+    like any other, nothing is read, checked, masked or refused for them, and pass never runs.
 
     Settings are read as attributes (`config.server.port`) or with `get`; a table's name that is also a method's (`get`,
     `path`, ...) is reached with `get` only."""
@@ -148,6 +188,9 @@ class Config:
         disabled: Iterable[str] = (),
         environ: MutableMapping[str, str] | None = None,
         messages: Mapping[str, str | Callable[..., str]] | None = None,
+        pass_program: str | os.PathLike[str] | None = None,
+        pass_timeout: float | None = None,
+        pass_references: bool = True,
     ) -> None:
         self._messages = {**MESSAGES, **(messages or {})}
         environment = os.environ if environ is None else environ
@@ -170,6 +213,9 @@ class Config:
             secret=self._secret,
             disabled=set(disabled),
             get=environment.get,
+            pass_program=os.fspath(pass_program) if pass_program is not None else None,
+            pass_timeout=float(pass_timeout) if pass_timeout is not None else None,
+            pass_references=bool(pass_references),
         )
 
     # -- the settings
@@ -202,7 +248,8 @@ class Config:
         return self._core.variable(key)
 
     def get(self, key: str) -> Any:
-        """The value from the highest layer that has one, converted to the setting's type."""
+        """The value from the highest layer that has one, converted to the setting's type; a text setting's references
+        to pass are replaced by their entries' values, each read from pass the first time it is asked for."""
         return self._call(self._core.get, key)
 
     def path(self, key: str) -> Path:
@@ -217,17 +264,27 @@ class Config:
         """Where the value comes from: override, env, file, user or default."""
         return self._call(self._core.source, key)
 
+    def references(self, key: str) -> list[str]:
+        """The references to pass a text setting's value has, in order, each as written after `ref+pass://` (the entry,
+        and the fragment with its `#`); [] for none. Pass is not run."""
+        return self._call(self._core.references, key)
+
     def shown(self, key: str) -> Any:
-        """The value as it is shown: `***` for a secret setting that has one."""
+        """The value as it is shown: `***` for a secret setting that has one, and for a value that refers to pass (for
+        which pass is not run)."""
         return self._call(self._core.shown, key)
 
     def problems(self) -> dict[str, str]:
-        """Every value of the environment and the env-style files that does not convert, by setting: what is wrong and
-        where it is written. An override is checked as it is set, the user's files as they are read."""
+        """Every value of the environment and the env-style files that does not convert, or that refers to pass wrongly
+        (pass is not run), by setting: what is wrong and where it is written. An override is checked as it is set, the
+        user's files as they are read."""
         found = {}
-        for key, source, variable, file, text, expected in self._core.problems():
-            shown = self._in_message(key, text)
-            error = self._message("invalid_value", key=key, raw=shown, expected=_TYPES[expected])
+        for key, source, variable, file, text, expected, kind, failure, entry, reason in self._core.problems():
+            if kind == "bad_reference":
+                error = self._pass_error(key, entry, None, failure, reason).args[0]
+            else:
+                shown = self._in_message(key, text)
+                error = self._message("invalid_value", key=key, raw=shown, expected=_TYPES[expected])
             if source == "env":
                 found[key] = self._message("problem_env", error=error, key=key, variable=variable)
             else:
@@ -266,12 +323,14 @@ class Config:
         self._core.set_file_values(dict(values))
 
     def reload_files(self) -> None:
-        """Read the user's TOML files and the env-style files again; nothing changes when one of them fails."""
+        """Read the user's TOML files and the env-style files again, and forget the entries read from pass; nothing
+        changes when one of the files fails."""
         self._call(self._core.reload_files)
 
     def persist(self, key: str, value: Any, file: str | os.PathLike[str] | None = None) -> Any:
         """Write a setting of `persisted` into `file` (else the write file) for good: its line replaced, every other line
-        kept, the file replaced at once with its permissions. It holds at once: what was read from the files changes,
+        kept, the file replaced at once with its permissions. A text setting's references to pass are written as given,
+        never what pass gives for them. It holds at once: what was read from the files changes,
         and so does the environment's variable if it has one, for this configuration only (the environment itself is
         not changed) and whenever the variable has the value it had then; an override still wins. Returns the value as the setting's
         type."""
@@ -330,7 +389,25 @@ class Config:
         # kept as its __context__.
         raise self._error(*failed)
 
-    def _error(self, kind: str, key: str, raw: Any, expected: str | None, message: str) -> ConfigError:
+    def _pass_error(
+        self, key: str, entry: str | None, fragment: str | None, failure: str, reason: str
+    ) -> PassError:
+        fields = {"key": key, "entry": entry, "fragment": fragment, "failure": failure, "reason": reason}
+        message = self._message("pass_unclosed" if entry is None else "pass_error", **fields)
+        return PassError(message, key, entry, fragment, failure, reason)
+
+    def _error(
+        self,
+        kind: str,
+        key: str,
+        raw: Any,
+        expected: str | None,
+        message: str,
+        entry: str | None = None,
+        fragment: str | None = None,
+        failure: str | None = None,
+        reason: str | None = None,
+    ) -> ConfigError:
         if kind == "unknown_key":
             return UnknownKey(self._message("unknown_key", key=key), key)
         if kind == "invalid_value":
@@ -345,5 +422,7 @@ class Config:
             )
         if kind == "bad_user_file":
             return BadUserFile(message, key)
+        if kind == "pass":
+            return self._pass_error(key, entry, fragment, failure or "", reason or "")
         return ConfigError(message, key)
 

@@ -138,7 +138,7 @@ def test_values_given_by_hand_are_said_to_be_in_the_write_file_and_nothing_is_re
 
     core = _core.Config(str(defaults), files=[str(tmp_path / "x.env")], get=lambda name: None)
     core.set_file_values({"SERVER_PORT": "x"})
-    assert core.problems() == [("server.port", "file", "SERVER_PORT", tmp_path / "x.env", "x", "int")]
+    assert core.problems() == [("server.port", "file", "SERVER_PORT", tmp_path / "x.env", "x", "int", "invalid_value", None, None, None)]
     assert core.path("log.dir") == Path("data/logs")  # no root: still relative
     config = Config(defaults, write_file=tmp_path / "w.env", environ={})
     config.set_file_values({"SERVER_PORT": "y"})

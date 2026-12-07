@@ -26,6 +26,7 @@ default's type.
 - [What the Layers Take](#what-the-layers-take)
 - [The User's TOML Files](#the-users-toml-files)
 - [Env-Style Files](#env-style-files)
+- [Secrets from pass](#secrets-from-pass)
 - [Turning Layers Off](#turning-layers-off)
 - [Testing](#testing)
 - [Compatibility](#compatibility)
@@ -44,7 +45,8 @@ defaults (the TOML file)  <  the user's TOML files  <  env-style files  <  the e
 and converted to its default's type. A value that does not convert is an error, never a guess: `ture` for a boolean
 is a mistake, not false. The user's TOML files have the keys of the defaults. A setting's name in the environment and
 in the env-style files is a prefix and its key upper-cased, dots made underscores: with the prefix `APP_`,
-`server.port` is `APP_SERVER_PORT`. A program that has no use for a layer turns it off.
+`server.port` is `APP_SERVER_PORT`. A text setting's value may refer to entries of pass, the standard Unix password
+manager, instead of holding the secret itself. A program that has no use for a layer turns it off.
 
 ## Features
 
@@ -55,6 +57,8 @@ in the env-style files is a prefix and its key upper-cased, dots made underscore
 - Env-style files read as python-dotenv reads them for the most part
 - A value written back into its file in place, every other byte kept (`persist`)
 - Secrets shown masked; settings that only the files may set
+- Secrets read from pass when they are asked for, in any layer the program's user writes:
+  `APP_NOTIFY_TOKEN=ref+pass://app/ntfy-token`, or inside a value, `postgres://app:{ref+pass://db/app}@db.local/app`
 - A Rust library whose only `unsafe` code is the lookup of a home directory in the password database, and a Python
   binding without any, whose errors are Python's kinds
 
@@ -80,9 +84,11 @@ to run them, and what each covers, is in [SECURITY.md](https://github.com/lutian
 [SUPPLY_CHAIN.md](https://github.com/lutianyu2001/layeredcfg/blob/main/SUPPLY_CHAIN.md).
 
 - **Review against a threat model.** Text in every layer, from any bytes; secrets in what is shown, in the messages of
-  errors and in Python's exceptions; `persist` writing files that other users of the machine can reach (permissions,
-  links, a file half written) and several writers at once; `${NAME}` making a small file's values huge. What was found
-  is fixed, or written down with what it leaves open, in SECURITY.md.
+  errors and in Python's exceptions, values read from pass among them; references to pass (what is read as one, what
+  pass gives never read again); running pass (its arguments, its input, a program that never ends); `persist` writing
+  files that other users of the machine can reach (permissions, links, a file half written) and several writers at once;
+  `${NAME}` making a small file's values huge. What was found is fixed, or written down with what it leaves open, in
+  SECURITY.md.
 - **`unsafe` code.** The binding has none (`#![forbid(unsafe_code)]`). The library has it in one module alone,
   `src/passwd.rs`, which looks a home directory up in the password database for `~` and `~name` (the C library's
   `getpwuid_r` and `getpwnam_r`, which Rust's standard library has no lookup by name for). Each block makes one call
@@ -97,13 +103,16 @@ to run them, and what each covers, is in [SECURITY.md](https://github.com/lutian
   yanked crates, licenses and sources. In cargo vet, 2 are covered by audits imported from other organisations and
   the other 23 by the maintainer's own certification, none exempted. They are not vendored: this is a library,
   and `Cargo.lock` pins every version and checksum.
-- **Miri.** The 45 tests of the Rust library (the layers, persist, env-style files, the readers of text) run under Miri
-  without undefined behaviour; not the binding, which calls Python's C API.
+- **Miri.** The 71 tests of the Rust library that start no program (the layers, persist, env-style files, the
+  readers of text, the references to pass) run under Miri without undefined behaviour; not the 8 that run a
+  program (pass or a shell in its place), which Miri cannot, nor the binding, which calls Python's C API.
 - **Fuzzing.** Three targets, an hour each on a workstation and four hours each at a release: `envfile` (statements in
   order inside the text, values written by `persist` read back the same), `numbers` (integers and floats written so
   that they read back the same, digits beyond ASCII included, `strip` idempotent, list items without commas or
   whitespace around them) and `config`
-  (reading defaults and every setting's `get`, `shown`, `path` and `set` without a panic).
+  (reading defaults and every setting's `get`, `shown`, `references`, `path` and `set` without a panic, values that
+  refer to pass among them, which are masked and never make pass run; the reading of references gives the text back
+  when written out again, escapes included).
 - **Kani.** 14 proofs: for every input up to 6 bytes, whatever the characters beyond ASCII are taken for, UTF-8 is
   decoded as the standard library does, whitespace is stripped only between characters, integers and booleans are read
   without panic or overflow, and lists are cut at their commas and nowhere else; for every ASCII input up to 6 bytes,
@@ -128,11 +137,11 @@ to run them, and what each covers, is in [SECURITY.md](https://github.com/lutian
   | `strip_str_cuts_at_the_boundaries_of_characters` | 23 s | 1.1 GiB |
   | `strip_takes_whitespace_off_once_and_for_all` | 19 s | 1.0 GiB |
   | `the_password_lookup_retries_end_within_their_limits` | 15 s | 817 MiB |
-- **Branch coverage.** The Rust tests take 85.81 % of the 310 branches of the Rust code, 90.48 % of the library's 294
-  (`audit/coverage/summary.txt`); the binding's 16 are left to the Python tests.
+- **Branch coverage.** The Rust tests take 87.91 % of the 430 branches of the Rust code, 92.65 % of the library's 408
+  (`audit/coverage/summary.txt`); the binding's 22 are left to the Python tests.
 - **Two reviews.** Every change went through a code review, and the most sensitive code (the reader of env-style files,
   `persist`, the masking of secrets) was read whole by separate reviewers who were given the threat model, not the
-  findings.
+  findings; the running of pass was read whole by one.
 
 What this shows: this project's own code has no memory errors, being Rust whose `unsafe` code is the two calls into
 the password database (unless the compiler, the C library or a dependency's `unsafe` code is wrong), and none of the checks above found a panic, an overflow or undefined behaviour. What it does not: Rust does not rule out mistakes
@@ -140,8 +149,8 @@ of logic; the dependencies' `unsafe` code is left to them and their audits; neit
 into the C library, which the tests alone cover; Kani proves only the inputs within its
 bounds, and fuzzing tries only some. Not proved, and covered by the tests and the fuzzing alone: which characters
 beyond ASCII are whitespace or digits (the running Python's, which the Python tests compare for every digit and
-whitespace character it has), `parse_float`, the reader of env-style files, and what is above the readers of text
-(the layers, `persist`).
+whitespace character it has), `parse_float`, the reader of env-style files, the reading of references to pass, and what
+is above the readers of text (the layers, `persist`).
 
 ## Prerequisites
 
@@ -219,6 +228,7 @@ config = Config(
     persisted={"subagent.timeout_minutes"},
     secret={"notify.token"},
     disabled=set(),                     # layers turned off: "user", "file", "env"
+    pass_references=True,               # False: ref+pass:// is text like any other
 )
 
 config.server.port                   # 8420, an int, as the default is
@@ -227,13 +237,15 @@ config.set("server.port", "8421")    # an override, converted at once
 config.path("data.dir")              # ~ expanded, a relative path joined to the root
 config.source("server.port")         # "override", "env", "file", "user" or "default"
 config.shown("notify.token")         # "***" when it has a value
+config.references("notify.token")    # ["app/ntfy-token"]: its references to pass, as written after ref+pass://
 config.problems()                    # every value of the environment and the files that does not convert
 config.persist("subagent.timeout_minutes", 45)  # written into the file for good, in force at once
 ```
 
 The errors are Python's kinds too: `UnknownKey` is a `KeyError`, `InvalidValue` and `FileOnlyKey` are `ValueError`s,
-`NotPersisted` is a `KeyError`, `BadUserFile` is a `ValueError`, all of them `ConfigError`s; an unknown attribute is an `AttributeError`. Their messages
-are templates a program can replace with its own words (`messages=`, see `layeredcfg.MESSAGES`).
+`NotPersisted` is a `KeyError`, `BadUserFile` is a `ValueError`, and `PassError` is a value that refers to pass and
+could not be read from it; all of them are `ConfigError`s, and an unknown attribute is an `AttributeError`. Their
+messages are templates a program can replace with its own words (`messages=`, see `layeredcfg.MESSAGES`).
 
 The environment is `os.environ` (or the mapping given as `environ=`), read when a value is asked for: a variable set by
 Python code holds at once. The files' values are read into the configuration only, never into the process's
@@ -327,6 +339,88 @@ over the files, the configuration takes the written value instead whenever the e
 the process and the programs it starts still see the old value. A quote in the file that is never closed makes the
 reader leave its line out; when the value written has that quote, which would close it and take in the lines between,
 `persist` refuses with an error and leaves the file as it was.
+
+## Secrets from pass
+
+A text setting's value can refer to entries of [pass](https://www.passwordstore.org), the standard Unix password
+manager, so that the secret is written in no file and no variable. A reference takes one of two forms:
+
+- **The whole value**, `ref+pass://<entry>`: the value is the entry's.
+- **Inside a value**, `{ref+pass://<entry>}`, as often as needed: each is replaced by its entry's value. The reference
+  runs to the first `}`.
+
+A reference takes the first line of its entry. A fragment takes another: `ref+pass://<entry>#<n>` its line `n`, counted
+from 1, and `ref+pass://<entry>#<field>` the value of the first line after the first of the form `<field>: <value>`
+(pass's convention for a username, a URL and the like), the field's name matched exactly and the spaces and tabs after
+the colon left out. A fragment of digits is always a line number, and inside a value the forms are the same
+(`{ref+pass://db/app#username}`). The fragment is split off at the last `#`, so an entry whose name has a `#` is
+written with a fragment of its own (`a#b#1`).
+
+Both pass through a shell unquoted as they are written (neither bash nor fish expands them), and the whole value has no
+braces so that YAML, too, reads it as plain text. In the environment:
+
+```sh
+APP_NOTIFY_TOKEN=ref+pass://app/ntfy-token my-program
+```
+
+In an env-style file, where a reference is read after the file's quotes and `${NAME}`:
+
+```sh
+APP_NOTIFY_TOKEN=ref+pass://app/ntfy-token
+APP_DATABASE_URL=postgres://app:{ref+pass://db/app}@db.local/app
+```
+
+In one of the user's TOML files:
+
+```toml
+[notify]
+token = "ref+pass://app/ntfy-token"
+```
+
+and in an override (`config.set("notify.token", "ref+pass://app/other")`). The defaults take none: a default that
+refers to pass is refused when the defaults are read. Only a text setting's value is read for references; in a
+setting of another type (an integer, a list) the same text is a value like any other, and one that does not convert.
+
+`{{ref+pass://` is the text `{ref+pass://`, in any layer. The whole-value form has no such escape: a text setting's
+value that begins with `ref+pass://` is always a reference.
+
+An entry is what `pass show <entry>` writes, which must be UTF-8 as a whole; a line is taken without its line ending
+(`\n` or `\r\n`), and what is taken is never read again for references. An entry is read once, when a value that
+refers to it is first asked for (`get`, an attribute, `path`), not when the configuration is made, and kept whole for
+the configuration's life, for every reference to it whichever line it takes; `reload_files` forgets it. pass is
+run with its standard input closed, its output captured, and the entry as one argument, never through a shell; it is
+killed when it has not ended within 30 seconds. `pass_program=` and `pass_timeout=` (`Options::pass_program`,
+`Options::pass_timeout`) change the program, looked up on `PATH`, and the time, for another store that takes the same
+command line (`gopass`), say. pass gets the process's environment (`PASSWORD_STORE_DIR`, the GPG agent), not a mapping
+given as `environ=`.
+
+A value that refers to pass is a secret whether its setting is in `secret` or not: `shown` gives `***` without running
+pass, and no message of an error has it. `source` gives the layer the reference is written in, and `references` the
+entries, without running pass. `persist` writes a value with its references as they are given, never what pass gives
+for them, so a setting written as a reference stays one.
+
+What is refused or reported:
+
+- **A reference written wrongly.** A `{ref+pass://` that no `}` closes, an entry pass is not given (empty, beginning
+  with `-`, or with a NUL or a line break), or a fragment that is no line number or field (empty, `0`, a number
+  beginning with `0`, or one too large), is never taken for text: `problems()` reports it in the environment and the
+  files, `set` and `persist` refuse it, a user's TOML file with it is a `BadUserFile`, and `get` raises `PassError`,
+  all without running pass.
+- **pass failing.** `get` raises `PassError` (`ErrorKind::Pass`), whose message names the setting and the entry and
+  says why: the program could not be started, it exited with another status than 0 (with what it wrote to its
+  standard error, its control characters made spaces) or was stopped by a signal, it did not end in time, what it
+  wrote is not UTF-8, or the entry has no such line or field, which the message names without anything the entry holds
+  (`PassError.failure`, `Error::pass_failure`). The references of a value are all checked before pass runs for any of
+  them. A failure is not kept: the next `get` runs pass again.
+
+The name of an entry is not treated as a secret: messages and `references` give it in full. From Python, other threads
+wait while pass runs.
+
+With references on, whoever can give a text setting a value can read any entry the process can read: the environment
+and the files, but also any text the program passes to `set` or `persist`. A program that stores what a less trusted
+party typed (a settings page that saves a URL, say) turns references off with `pass_references=False`
+(`Options::pass_references`), or checks such values first. Off, `ref+pass://` and `{ref+pass://` are text like any
+other: the value is exactly as written, nothing is checked, masked, refused or reported for them, and pass never runs.
 
 ## Turning Layers Off
 

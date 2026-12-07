@@ -9,23 +9,72 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::files::{self, read_file, replace_file};
+use crate::reference::{self, Part, Pick, Target};
 use crate::{
-    Error, ErrorKind, FileValue, Options, Problem, Raw, Result, Source, State, Type, UserValue, Value, Written,
-    envfile, text,
+    Detail, Error, ErrorKind, FileValue, Options, PassFailure, Problem, ProblemKind, Raw, Result, Source, State, Type,
+    UserValue, Value, Written, envfile, pass, text,
 };
+
+/// Text as it appears in a message: quoted, with `"` and `\` escaped.
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        if c == '"' || c == '\\' {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out + "\""
+}
+
+/// The error of a value that refers to pass and cannot be read from it, naming the entry when there is one.
+fn pass_error(key: &str, target: Option<(&str, Option<&str>)>, kind: PassFailure, reason: String) -> Error {
+    let message = match target {
+        Some((entry, _)) => format!("cannot read {key} from the pass entry {}: {reason}", quoted(entry)),
+        None => format!("cannot read {key} from pass: {reason}"),
+    };
+    let detail = Detail {
+        entry: target.map(|(entry, _)| entry.into()),
+        fragment: target.and_then(|(_, fragment)| fragment.map(str::to_owned)),
+        failure: Some(kind),
+        reason: Some(reason),
+    };
+    Error::new(ErrorKind::Pass, key, message).with_detail(detail)
+}
+
+/// The references a text setting's value has (each what follows `ref+pass://`), read: each names an entry pass is
+/// given, and a line number or a field when it has a fragment. A value without references has none.
+///
+/// # Errors
+///
+/// `Pass` for `{ref+pass://` without its `}`, an entry pass is not given, or a fragment that is no line number or
+/// field.
+fn checked_references<'a>(key: &str, text: &'a str) -> Result<Vec<(&'a str, Target<'a>)>> {
+    let references = reference::references(text).map_err(|_| {
+        let reason = format!("a {} in it is never closed by }}", reference::OPEN);
+        pass_error(key, None, PassFailure::Unclosed, reason)
+    })?;
+    references
+        .into_iter()
+        .map(|written| {
+            let target = reference::target(written).map_err(|_| {
+                let (entry, fragment) = written.rsplit_once('#').unwrap_or((written, ""));
+                let reason = format!(
+                    "#{fragment} is no line number or field (it is empty, 0, a number beginning with 0, or too large)"
+                );
+                pass_error(key, Some((entry, Some(fragment))), PassFailure::BadFragment, reason)
+            })?;
+            if !pass::valid_entry(target.entry.as_bytes()) {
+                let reason = pass::BAD_ENTRY.to_owned();
+                return Err(pass_error(key, Some((target.entry, target.fragment)), PassFailure::BadEntry, reason));
+            }
+            Ok((written, target))
+        })
+        .collect()
+}
 
 /// A raw value as it appears in a message: text quoted, the rest as text.
 fn shown_in_message(raw: &Raw) -> String {
-    fn quoted(text: &str) -> String {
-        let mut out = String::from("\"");
-        for c in text.chars() {
-            if c == '"' || c == '\\' {
-                out.push('\\');
-            }
-            out.push(c);
-        }
-        out + "\""
-    }
     match raw {
         Raw::Text(text) => quoted(&text.to_string_lossy()),
         Raw::List(items) => format!("[{}]", items.iter().map(|item| quoted(item)).collect::<Vec<_>>().join(", ")),
@@ -144,6 +193,7 @@ fn flatten(
     source: &str,
     out: &mut Vec<(String, Setting)>,
     sections: &mut BTreeSet<String>,
+    pass_references: bool,
 ) -> Result<()> {
     let mut entries: Vec<_> = table.iter().collect();
     entries.sort_by_key(|(_, node)| place(node));
@@ -156,7 +206,7 @@ fn flatten(
         let (ty, fallback) = match node.get_ref() {
             DeValue::Table(inner) => {
                 sections.insert(key.clone());
-                flatten(inner, &format!("{key}."), origin, source, out, sections)?;
+                flatten(inner, &format!("{key}."), origin, source, out, sections, pass_references)?;
                 continue;
             }
             DeValue::Boolean(b) => (Type::Bool, Value::Bool(*b)),
@@ -168,6 +218,15 @@ fn flatten(
                 Some(d) => (Type::Float, Value::Float(d)),
                 None => return Err(bad(FLOAT_PAST_RANGE)),
             },
+            DeValue::String(s)
+                if pass_references && !matches!(reference::references(s), Ok(entries) if entries.is_empty()) =>
+            {
+                return Err(bad(&format!(
+                    "refers to pass ({} or {}), which only the layers above the defaults may",
+                    reference::WHOLE,
+                    reference::OPEN
+                )));
+            }
             DeValue::String(s) => (Type::String, Value::Str(s.to_string())),
             DeValue::Array(array) => {
                 let items = array.iter().map(|item| item.get_ref().as_str().map(str::to_owned)).collect();
@@ -198,6 +257,8 @@ pub struct Config {
     user: BTreeMap<String, UserValue>,
     files: BTreeMap<OsString, FileValue>,
     written: BTreeMap<OsString, Written>,
+    /// The entries read from pass, until the files are read again.
+    cache: pass::Cache,
 }
 
 impl Clone for Setting {
@@ -253,7 +314,7 @@ impl Config {
         })?;
         let mut flat = Vec::new();
         let mut sections = BTreeSet::new();
-        flatten(root.get_ref(), "", origin, toml, &mut flat, &mut sections)?;
+        flatten(root.get_ref(), "", origin, toml, &mut flat, &mut sections, options.pass_references)?;
         let mut config = Config {
             options,
             keys: flat.iter().map(|(key, _)| key.clone()).collect(),
@@ -263,6 +324,7 @@ impl Config {
             user: BTreeMap::new(),
             files: BTreeMap::new(),
             written: BTreeMap::new(),
+            cache: pass::Cache::default(),
         };
         // A key written twice ("a.b" and b in [a]) is the setting its first one says.
         for (key, setting) in flat {
@@ -365,21 +427,23 @@ impl Config {
     }
 
     fn convert(&self, key: &str, setting: &Setting, raw: &Raw) -> Result<Value> {
-        convert_to(setting.ty, raw).ok_or_else(|| Error {
-            kind: ErrorKind::InvalidValue,
-            key: key.to_owned(),
+        convert_to(setting.ty, raw).ok_or_else(|| {
             // A secret's value is kept out of the message, which is apt to be logged.
-            message: format!(
+            let message = format!(
                 "invalid value for {key}: {} (expected {})",
                 if self.options.secret.contains(key) { "***".to_owned() } else { shown_in_message(raw) },
                 setting.ty.name()
-            ),
-            raw: Some(raw.clone()),
-            expected: Some(setting.ty),
+            );
+            Error {
+                raw: Some(raw.clone()),
+                expected: Some(setting.ty),
+                ..Error::new(ErrorKind::InvalidValue, key, message)
+            }
         })
     }
 
-    /// A raw value converted to a setting's type, as the layers would.
+    /// A raw value converted to a setting's type, as the layers would; references to pass are not followed, nor
+    /// `{{ref+pass://` made `{ref+pass://`.
     ///
     /// # Errors
     ///
@@ -388,12 +452,24 @@ impl Config {
         self.convert(key, self.setting(key)?, &raw.into())
     }
 
-    /// A setting's value, from the highest layer that has one, converted to its type.
+    /// A setting's value, from the highest layer that has one, converted to its type. A text setting's references to
+    /// pass are replaced by what they take of their entries (the first line, or the line or field a fragment names),
+    /// each entry read from pass the first time it is asked for and kept until the files are read again; with
+    /// [`Options::pass_references`] off, the text is as written.
     ///
     /// # Errors
     ///
-    /// `UnknownKey` for no such setting, `InvalidValue` for a value that does not convert.
+    /// `UnknownKey` for no such setting, `InvalidValue` for a value that does not convert, `Pass` for a reference to
+    /// pass that is written wrongly or whose entry cannot be read.
     pub fn get(&self, key: &str) -> Result<Value> {
+        match self.layered(key)? {
+            Value::Str(text) if self.options.pass_references => self.expand(key, &text).map(Value::Str),
+            value => Ok(value),
+        }
+    }
+
+    /// A setting's value as its layer gives it, converted to its type; a text setting's references not followed.
+    fn layered(&self, key: &str) -> Result<Value> {
         let setting = self.setting(key)?;
         if let Some(given) = self.override_of(key) {
             return self.convert(key, setting, given);
@@ -409,6 +485,63 @@ impl Config {
             return Ok(found.value.clone()); // converted as the file was read
         }
         Ok(setting.fallback.clone())
+    }
+
+    /// A text setting's references to pass, read and checked; none when references are turned off.
+    fn checked<'a>(&self, key: &str, text: &'a str) -> Result<Vec<(&'a str, Target<'a>)>> {
+        if self.options.pass_references { checked_references(key, text) } else { Ok(Vec::new()) }
+    }
+
+    /// A text setting's value with each reference replaced by what it takes of its entry and `{{ref+pass://` made
+    /// `{ref+pass://`. The references are all checked before pass runs for any of them, and what pass gives is not
+    /// looked at for references.
+    fn expand(&self, key: &str, text: &str) -> Result<String> {
+        let targets: BTreeMap<&str, Target<'_>> = self.checked(key, text)?.into_iter().collect();
+        let mut out = String::new();
+        for part in reference::split(text).unwrap_or_default() {
+            match part {
+                Part::Text(piece) => out.push_str(piece),
+                Part::Reference(written) => {
+                    let Some(&target) = targets.get(written) else { continue }; // every one is there
+                    out.push_str(&self.read_pass(key, target)?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// What a reference takes of its entry, which is read once for the configuration's life.
+    fn read_pass(&self, key: &str, target: Target<'_>) -> Result<String> {
+        let entry = OsStr::new(target.entry);
+        let place = Some((target.entry, target.fragment));
+        let output = if let Some(output) = self.cache.get(entry) {
+            output
+        } else {
+            let output = pass::read(&self.options.pass_program, entry, self.options.pass_timeout)
+                .map_err(|failure| pass_error(key, place, failure.kind, failure.reason))?;
+            self.cache.insert(entry, output.clone());
+            output
+        };
+        reference::pick(&output, target.pick).map(str::to_owned).ok_or_else(|| match target.pick {
+            Pick::Line(number) => pass_error(key, place, PassFailure::NoLine, format!("it has no line {number}")),
+            Pick::Field(field) => {
+                pass_error(key, place, PassFailure::NoField, format!("it has no field {}", quoted(field)))
+            }
+        })
+    }
+
+    /// The references to pass a text setting's value has, in order, each as written after `ref+pass://` (its entry,
+    /// and its fragment with the `#`): none for a value without references, or one of another type.
+    ///
+    /// # Errors
+    ///
+    /// `UnknownKey` for no such setting, `InvalidValue` for a value that does not convert, `Pass` for a reference
+    /// written wrongly.
+    pub fn references(&self, key: &str) -> Result<Vec<String>> {
+        Ok(match self.layered(key)? {
+            Value::Str(text) => self.checked(key, &text)?.into_iter().map(|(written, _)| written.to_owned()).collect(),
+            _ => Vec::new(),
+        })
     }
 
     /// # Errors
@@ -431,12 +564,16 @@ impl Config {
         })
     }
 
-    /// The value as it is shown: "***" for a secret setting that has a value.
+    /// The value as it is shown: "***" for a secret setting that has a value, and for a value that refers to pass,
+    /// for which pass is not run.
     ///
     /// # Errors
     ///
-    /// `UnknownKey` for no such setting, `InvalidValue` for a value that does not convert.
+    /// As [`Config::get`], but for the reading of pass.
     pub fn shown(&self, key: &str) -> Result<Value> {
+        if !self.references(key)?.is_empty() {
+            return Ok(Value::Str("***".to_owned()));
+        }
         let value = self.get(key)?;
         if self.options.secret.contains(key) && truthy(&value) {
             return Ok(Value::Str("***".to_owned()));
@@ -448,7 +585,7 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// `UnknownKey` for no such setting, `InvalidValue` for a value that does not convert.
+    /// As [`Config::get`].
     pub fn path(&self, key: &str) -> Result<PathBuf> {
         let text = match self.get(key)? {
             Value::Str(text) => text,
@@ -461,8 +598,8 @@ impl Config {
         })
     }
 
-    /// Every value of the environment and the env-style files that does not convert; an override is checked when it is
-    /// set, and the user's files when they are read.
+    /// Every value of the environment and the env-style files that does not convert, or that refers to pass wrongly
+    /// (pass is not run); an override is checked when it is set, and the user's files when they are read.
     #[must_use]
     pub fn problems(&self) -> Vec<Problem> {
         let mut found = Vec::new();
@@ -480,27 +617,43 @@ impl Config {
             } else {
                 continue;
             };
-            if convert_to(setting.ty, &Raw::Text(text.clone())).is_none() {
-                found.push(Problem { key: key.clone(), source, variable, file, text, expected: setting.ty });
-            }
+            let (kind, error, entry) = match convert_to(setting.ty, &Raw::Text(text.clone())) {
+                None => (ProblemKind::InvalidValue, None, None),
+                Some(Value::Str(value)) => match self.checked(key, &value) {
+                    Ok(_) => continue,
+                    Err(error) => {
+                        let entry = error.entry().map(|entry| entry.to_string_lossy().into_owned());
+                        (ProblemKind::BadReference, Some(error), entry)
+                    }
+                },
+                Some(_) => continue,
+            };
+            let expected = setting.ty;
+            let failure = error.as_ref().and_then(Error::pass_failure);
+            let reason = error.as_ref().and_then(|error| error.reason().map(str::to_owned));
+            let problem =
+                Problem { kind, key: key.clone(), source, variable, file, text, expected, failure, entry, reason };
+            found.push(problem);
         }
         found
     }
 
     /// Override a setting, the highest layer. The value is converted at once, so that a mistake is reported where it
-    /// is made.
+    /// is made; a text setting's references to pass are checked then, and read when the value is asked for.
     ///
     /// # Errors
     ///
     /// `UnknownKey` for no such setting, `FileOnly` for a setting only the files and the environment may change,
-    /// `InvalidValue` for a value that does not convert.
+    /// `InvalidValue` for a value that does not convert, `Pass` for a reference to pass written wrongly.
     pub fn set(&mut self, key: &str, raw: impl Into<Raw>) -> Result<()> {
         let setting = self.setting(key)?;
         if self.options.file_only.contains(key) {
             return Err(Error::new(ErrorKind::FileOnly, key, self.file_only_message(key)));
         }
         let raw = raw.into();
-        self.convert(key, setting, &raw)?;
+        if let Value::Str(text) = self.convert(key, setting, &raw)? {
+            self.checked(key, &text)?;
+        }
         match self.overrides.iter_mut().find(|(name, _)| name == key) {
             Some(entry) => entry.1 = raw,
             None => self.overrides.push((key.to_owned(), raw)),
@@ -603,8 +756,9 @@ impl Config {
         self.options.write_file.clone().or_else(|| self.options.files.last().cloned())
     }
 
-    /// Read the files again: the user's TOML files and the env-style files, those of the layers that are on. Nothing
-    /// changes when one of them fails.
+    /// Read the files again: the user's TOML files and the env-style files, those of the layers that are on, and forget
+    /// the entries read from pass, to be read again when they are next asked for. Nothing changes when one of the files
+    /// fails.
     ///
     /// # Errors
     ///
@@ -643,6 +797,7 @@ impl Config {
         }
         self.user = user;
         self.files = read;
+        self.cache.clear();
         Ok(())
     }
 
@@ -696,11 +851,19 @@ impl Config {
                     DeValue::Datetime(_) => return Err(bad(format!("{key} is a date or a time, which no setting is"))),
                 };
                 let setting = self.settings.get(&key).ok_or_else(|| bad_key(format!("unknown setting: {key}")))?;
-                let value = self.convert(&key, setting, &raw).map_err(|error| {
-                    let mut error = Error { kind: ErrorKind::BadUserFile, ..error };
-                    error.message = format!("{}: {}", at(node.span().start), error.message);
-                    error
-                })?;
+                let value = self
+                    .convert(&key, setting, &raw)
+                    .and_then(|value| {
+                        if let Value::Str(text) = &value {
+                            self.checked(&key, text)?;
+                        }
+                        Ok(value)
+                    })
+                    .map_err(|error| {
+                        let mut error = Error { kind: ErrorKind::BadUserFile, ..error };
+                        error.message = format!("{}: {}", at(node.span().start), error.message);
+                        error
+                    })?;
                 into.insert(key, UserValue { value, file: file.to_path_buf() });
             }
         }
@@ -728,6 +891,7 @@ impl Config {
     /// Write a setting of `persisted` into a file for good: its assignment replaced (an `export ` before it allowed,
     /// all the lines of a quoted value), later ones of the same name dropped, everything else kept as it was, the file
     /// replaced at once with its permissions (0600 for a new one; a symbolic link stays and its target is written).
+    /// A text setting's references to pass are written as they are given, never what pass gives for them.
     /// It holds at once: the value read from the files changes with it, unless a file read after this one sets it too
     /// (that one still wins), and so does the environment's where it has the variable, for this configuration only
     /// (the process's environment is not changed), whenever the environment has the value it had then; an override
@@ -738,8 +902,8 @@ impl Config {
     /// # Errors
     ///
     /// `UnknownKey` for no such setting, `NotPersisted` for a setting that is not to be written, `InvalidValue` for a
-    /// value that does not convert, `Io` when the env-style files are turned off, there is no file to write, or it
-    /// cannot be read or written.
+    /// value that does not convert, `Pass` for a reference to pass written wrongly, `Io` when the env-style files are
+    /// turned off, there is no file to write, or it cannot be read or written.
     pub fn persist(&mut self, key: &str, raw: impl Into<Raw>, file: Option<&Path>) -> Result<Value> {
         let setting = self.setting(key)?;
         if !self.is_on(Source::File) {
@@ -757,6 +921,9 @@ impl Config {
             ));
         }
         let typed = self.convert(key, setting, &raw.into())?;
+        if let Value::Str(text) = &typed {
+            self.checked(key, text)?;
+        }
         let target = file
             .map(Path::to_path_buf)
             .or_else(|| self.write_target())

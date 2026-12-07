@@ -7,6 +7,7 @@ use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use layeredcfg::text::CharKind;
 use layeredcfg::{Environment, ErrorKind, Options, Raw, Source, Value};
@@ -16,8 +17,8 @@ use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBool, PyBytes, PyDict, PyFloat, PyInt, PyList, PyString};
 use pyo3::{IntoPyObjectExt, create_exception};
 
-// A failure comes out as _core.Error(kind, key, raw, expected, message), which the Python layer turns into its own
-// exceptions with their messages.
+// A failure comes out as _core.Error(kind, key, raw, expected, message, entry, fragment, pass_failure, reason),
+// which the Python layer turns into its own exceptions with their messages.
 create_exception!(_core, Error, PyException);
 
 fn kind_name(kind: ErrorKind) -> &'static str {
@@ -29,6 +30,7 @@ fn kind_name(kind: ErrorKind) -> &'static str {
         ErrorKind::BadDefaults => "bad_defaults",
         ErrorKind::BadUserFile => "bad_user_file",
         ErrorKind::Io => "io",
+        ErrorKind::Pass => "pass",
     }
 }
 
@@ -101,7 +103,21 @@ fn error_to_python(py: Python<'_>, error: &layeredcfg::Error) -> PyErr {
         None => py.None(),
     };
     let expected = error.expected().map(layeredcfg::Type::name);
-    Error::new_err((kind_name(error.kind()), error.key().to_owned(), raw, expected, error.message().to_owned()))
+    let entry = match error.entry().map(|entry| to_python(py, entry.as_bytes())).transpose() {
+        Ok(entry) => entry.map(Bound::unbind),
+        Err(failure) => return failure,
+    };
+    Error::new_err((
+        kind_name(error.kind()),
+        error.key().to_owned(),
+        raw,
+        expected,
+        error.message().to_owned(),
+        entry,
+        error.fragment().map(str::to_owned),
+        error.pass_failure().map(layeredcfg::PassFailure::name),
+        error.reason().map(str::to_owned),
+    ))
 }
 
 /// The first exception the environment's `get` raised during a call into the core, which cannot carry it.
@@ -155,7 +171,8 @@ impl Config {
     #[pyo3(signature = (
         defaults, *, prefix = String::new(), user_files = Vec::new(), files = Vec::new(), write_file = None,
         root = None, file_only = BTreeSet::new(), persisted = BTreeSet::new(), secret = BTreeSet::new(),
-        disabled = BTreeSet::new(), get = None
+        disabled = BTreeSet::new(), get = None, pass_program = None, pass_timeout = None,
+        pass_references = true
     ))]
     // PyO3 takes the files as a list into a Vec.
     #[allow(clippy::too_many_arguments, clippy::needless_pass_by_value)]
@@ -172,6 +189,9 @@ impl Config {
         secret: BTreeSet<String>,
         disabled: BTreeSet<String>,
         get: Option<Py<PyAny>>,
+        pass_program: Option<&Bound<'_, PyAny>>,
+        pass_timeout: Option<f64>,
+        pass_references: bool,
     ) -> PyResult<Self> {
         let failure = Failure::default();
         let paths = |given: &[Bound<'_, PyAny>]| -> PyResult<Vec<PathBuf>> {
@@ -187,8 +207,16 @@ impl Config {
             persisted,
             secret,
             disabled: disabled.iter().map(|name| layer_from_name(name)).collect::<PyResult<_>>()?,
+            pass_references,
             ..Options::default()
         };
+        if let Some(program) = pass_program {
+            options.pass_program = from_python(program)?;
+        }
+        if let Some(seconds) = pass_timeout {
+            options.pass_timeout = Duration::try_from_secs_f64(seconds)
+                .map_err(|_| PyValueError::new_err(format!("not a number of seconds to wait for pass: {seconds}")))?;
+        }
         // The environment as the caller's language has it (Python's os.environ), when given.
         if let Some(get) = get.filter(|get| !get.is_none(py)) {
             options.environment = python_environment(get, failure.clone());
@@ -230,6 +258,10 @@ impl Config {
         done(py, &self.failure, self.core.source(key)).map(layeredcfg::Source::name)
     }
 
+    fn references(&self, py: Python<'_>, key: &str) -> PyResult<Vec<String>> {
+        done(py, &self.failure, self.core.references(key))
+    }
+
     fn shown<'py>(&self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyAny>> {
         value_to_python(py, &done(py, &self.failure, self.core.shown(key))?)
     }
@@ -243,7 +275,7 @@ impl Config {
         value_to_python(py, &done(py, &self.failure, self.core.cast(key, raw))?)
     }
 
-    /// (key, source, variable, file or None, text, expected) for each problem.
+    /// (key, source, variable, file or None, text, expected, kind, failure, entry, reason; the last three or None).
     fn problems<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let problems = done(py, &self.failure, Ok(self.core.problems()))?;
         let out = PyList::empty(py);
@@ -259,6 +291,10 @@ impl Config {
                 file,
                 to_python(py, problem.text.as_bytes())?,
                 problem.expected.name(),
+                problem.kind.name(),
+                problem.failure.map(layeredcfg::PassFailure::name),
+                problem.entry,
+                problem.reason,
             ))?;
         }
         Ok(out)
