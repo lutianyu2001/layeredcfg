@@ -1,6 +1,6 @@
 result: succeeded
-started: 2026-11-11 00:41 UTC
-seconds: 14430
-commit: 6d9885d6d170e8e8063e35a856dd8a144bbd3e96
+started: 2026-12-07 08:52 UTC
+seconds: 14429
+commit: 803189d87e11a81c7d6637b07c81e8950e4fe0d7
 args: seconds=14400
 tools: cargo-fuzz 0.13.2, nightly-2026-10-28

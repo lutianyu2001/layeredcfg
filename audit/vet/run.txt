@@ -1,6 +1,6 @@
 result: succeeded
-started: 2026-11-09 03:42 UTC
+started: 2026-12-07 08:51 UTC
 seconds: 0
-commit: 01fd410e3e551f76c2ccc90c883a950000fa89e2
+commit: 803189d87e11a81c7d6637b07c81e8950e4fe0d7
 args: 
 tools: cargo-vet 0.10.3

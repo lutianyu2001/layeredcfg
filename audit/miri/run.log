@@ -2,18 +2,18 @@ $ cargo +nightly-2026-10-28 miri setup
 Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)...
 [1m[92m    Updating[0m crates.io index
 [1m[92m Downloading[0m crates ...
-[1m[92m  Downloaded[0m cfg-if v1.0.4
-[1m[92m  Downloaded[0m foldhash v0.2.0
 [1m[92m  Downloaded[0m adler2 v2.0.1
-[1m[92m  Downloaded[0m rustc-literal-escaper v0.0.8
+[1m[92m  Downloaded[0m cfg-if v1.0.4
 [1m[92m  Downloaded[0m getopts v0.2.24
+[1m[92m  Downloaded[0m rustc-literal-escaper v0.0.8
 [1m[92m  Downloaded[0m rustc-demangle v0.1.28
-[1m[92m  Downloaded[0m addr2line v0.27.1
+[1m[92m  Downloaded[0m foldhash v0.2.0
 [1m[92m  Downloaded[0m miniz_oxide v0.9.1
+[1m[92m  Downloaded[0m addr2line v0.27.1
 [1m[92m  Downloaded[0m memchr v2.8.3
 [1m[92m  Downloaded[0m hashbrown v0.17.1
-[1m[92m  Downloaded[0m gimli v0.34.0
 [1m[92m  Downloaded[0m object v0.39.1
+[1m[92m  Downloaded[0m gimli v0.34.0
 [1m[92m  Downloaded[0m libc v0.2.191
 [1m[92m   Compiling[0m compiler_builtins v0.1.160 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
 [1m[92m   Compiling[0m core v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
@@ -25,13 +25,13 @@ Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)...
 [1m[92m   Compiling[0m alloc v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc)
 [1m[92m   Compiling[0m adler2 v2.0.1
 [1m[92m   Compiling[0m memchr v2.8.3
-[1m[92m   Compiling[0m rustc-demangle v0.1.28
 [1m[92m   Compiling[0m cfg-if v1.0.4
+[1m[92m   Compiling[0m rustc-demangle v0.1.28
 [1m[92m   Compiling[0m rustc-literal-escaper v0.0.8
 [1m[92m   Compiling[0m unwind v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/unwind)
 [1m[92m   Compiling[0m rustc-std-workspace-alloc v1.99.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/rustc-std-workspace-alloc)
-[1m[92m   Compiling[0m panic_unwind v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/panic_unwind)
 [1m[92m   Compiling[0m panic_abort v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/panic_abort)
+[1m[92m   Compiling[0m panic_unwind v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/panic_unwind)
 [1m[92m   Compiling[0m gimli v0.34.0
 [1m[92m   Compiling[0m std_detect v0.1.5 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std_detect)
 [1m[92m   Compiling[0m miniz_oxide v0.9.1
@@ -41,32 +41,32 @@ Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)...
 [1m[92m   Compiling[0m proc_macro v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/proc_macro)
 [1m[92m   Compiling[0m getopts v0.2.24
 [1m[92m   Compiling[0m sysroot v0.0.0 (~/.rustup/toolchains/nightly-2026-10-28-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/sysroot)
-[1m[92m   Compiling[0m custom-local-sysroot v0.0.0 (/tmp/rustc-build-sysroot-GZncLN)
-[1m[92m    Finished[0m `custom_sysroot` profile [optimized] target(s) in 17.01s
+[1m[92m   Compiling[0m custom-local-sysroot v0.0.0 (/tmp/rustc-build-sysroot-sNzryC)
+[1m[92m    Finished[0m `custom_sysroot` profile [optimized] target(s) in 14.94s
 A sysroot for Miri is now available in `~/.cache/miri`.
 $ cargo +nightly-2026-10-28 miri test --locked -p layeredcfg --tests -- 
 [1m[92m Downloading[0m crates ...
-[1m[92m  Downloaded[0m indexmap v2.14.2
 [1m[92m  Downloaded[0m equivalent v1.0.3
 [1m[92m  Downloaded[0m serde_core v1.0.229
+[1m[92m  Downloaded[0m serde_spanned v1.1.2
+[1m[92m  Downloaded[0m indexmap v2.14.2
 [1m[92m  Downloaded[0m toml_datetime v1.1.2+spec-1.1.0
+[1m[92m  Downloaded[0m toml_writer v1.1.3+spec-1.1.0
 [1m[92m  Downloaded[0m toml_parser v1.1.5+spec-1.1.0
 [1m[92m  Downloaded[0m toml v1.1.8+spec-1.1.0
-[1m[92m  Downloaded[0m serde_spanned v1.1.2
-[1m[92m  Downloaded[0m toml_writer v1.1.3+spec-1.1.0
 [1m[92m  Downloaded[0m winnow v1.0.4
-[1m[92m   Compiling[0m libc v0.2.191
-[1m[92m   Compiling[0m equivalent v1.0.3
-[1m[92m   Compiling[0m hashbrown v0.17.1
 [1m[92m   Compiling[0m winnow v1.0.4
+[1m[92m   Compiling[0m libc v0.2.191
+[1m[92m   Compiling[0m hashbrown v0.17.1
+[1m[92m   Compiling[0m equivalent v1.0.3
 [1m[92m   Compiling[0m serde_spanned v1.1.2
 [1m[92m   Compiling[0m toml_datetime v1.1.2+spec-1.1.0
 [1m[92m   Compiling[0m toml_parser v1.1.5+spec-1.1.0
 [1m[92m   Compiling[0m indexmap v2.14.2
 [1m[92m   Compiling[0m toml v1.1.8+spec-1.1.0
-[1m[92m   Compiling[0m layeredcfg v0.2.1 (./crates/layeredcfg)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 1.62s
-[1m[92m     Running[0m unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/c05362e845544bab/out/layeredcfg-c05362e845544bab)
+[1m[92m   Compiling[0m layeredcfg v0.3.0 (./crates/layeredcfg)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 1.29s
+[1m[92m     Running[0m unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/74f399f8f4e98ade/out/layeredcfg-74f399f8f4e98ade)
 
 running 5 tests
 test passwd::tests::a_buffer_too_small_doubles_up_to_the_limit_and_then_the_lookup_fails ... ok
@@ -75,16 +75,16 @@ test passwd::tests::an_entry_found_is_its_directory_and_no_user_or_no_directory_
 test passwd::tests::read_copies_the_directory_out_of_the_buffer_and_reports_the_rest ... ok
 test passwd::tests::the_buffer_starts_at_the_size_the_system_suggests_or_else_at_a_kibibyte ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
 
-[1m[92m     Running[0m tests/beyond_ascii.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/67ebc74a68937767/out/beyond_ascii-67ebc74a68937767)
+[1m[92m     Running[0m tests/beyond_ascii.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/cecaadf26dd515a7/out/beyond_ascii-cecaadf26dd515a7)
 
 running 1 test
 test digits_and_whitespace_beyond_ascii_are_read_as_set ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
 
-[1m[92m     Running[0m tests/config.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/e12d94abe9675d50/out/config-e12d94abe9675d50)
+[1m[92m     Running[0m tests/config.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/d94b1c4ad320641c/out/config-d94b1c4ad320641c)
 
 running 32 tests
 test a_file_is_found_from_a_directory_upwards ... ok
@@ -120,9 +120,9 @@ test the_user_files_lie_between_the_defaults_and_the_env_style_files_a_later_one
 test without_home_and_for_a_name_the_password_database_gives_the_home ... ignored, the password database is the C library's, which Miri cannot call
 test writers_at_the_same_time_leave_a_whole_file_and_no_temporary_ones ... ok
 
-test result: ok. 31 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 117.07s
+test result: ok. 31 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 85.51s
 
-[1m[92m     Running[0m tests/envfile.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/1a366eeec750427d/out/envfile-1a366eeec750427d)
+[1m[92m     Running[0m tests/envfile.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/4bb392f4e9249f3b/out/envfile-4bb392f4e9249f3b)
 
 running 11 tests
 test a_comment_after_the_equals_sign_a_byte_order_mark_other_line_ends_form_feeds ... ok
@@ -137,9 +137,44 @@ test replace_takes_a_quoted_value_lines_as_one_and_keeps_every_other_byte ... ok
 test what_names_put_into_values_is_bounded ... ok
 test whitespace_beyond_ascii_is_whitespace_as_python_dotenv_takes_it ... ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.99s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.00s
 
-[1m[92m     Running[0m tests/text.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/4889f493b4d2c0b4/out/text-4889f493b4d2c0b4)
+[1m[92m     Running[0m tests/pass.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/d12238e7c1d330ae/out/pass-d12238e7c1d330ae)
+
+running 16 tests
+test a_default_that_refers_to_pass_is_refused_and_one_that_escapes_is_text ... ok
+test a_fragment_takes_a_line_by_its_number_or_a_field_by_its_name ... ignored, runs a program, which Miri cannot
+test a_fragment_that_is_no_line_number_or_field_is_refused_without_running_pass ... ok
+test a_reference_for_a_setting_that_is_not_text_is_a_value_that_does_not_convert ... ok
+test a_reference_written_wrongly_is_an_error_and_a_problem_found_without_running_pass ... ok
+test a_value_that_refers_to_pass_is_shown_masked_without_pass_being_run ... ok
+test a_whole_value_reference_is_the_first_line_of_its_entry ... ignored, runs a program, which Miri cannot
+test an_entry_is_read_once_until_the_files_are_read_again_and_its_value_is_in_no_message ... ignored, runs a program, which Miri cannot
+test an_entry_is_read_once_whatever_lines_are_taken_of_it ... ignored, runs a program, which Miri cannot
+test each_way_pass_can_fail_is_its_own_error_with_the_setting_the_entry_and_what_pass_said ... ignored, runs a program, which Miri cannot
+test every_layer_above_the_defaults_takes_references_on_its_final_text ... ignored, runs a program, which Miri cannot
+test pass_is_run_as_pass_from_path_and_given_30_seconds_unless_the_options_say_otherwise ... ok
+test persist_writes_the_references_as_given_never_what_pass_gives ... ok
+test references_inside_a_value_are_replaced_and_what_pass_gives_is_not_read_again ... ignored, runs a program, which Miri cannot
+test the_two_forms_pass_through_a_shell_unquoted ... ignored, runs a program, which Miri cannot
+test with_references_off_the_text_is_as_written_and_pass_never_runs ... ok
+
+test result: ok. 8 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 5.81s
+
+[1m[92m     Running[0m tests/reference.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/42fda1474fc58b93/out/reference-42fda1474fc58b93)
+
+running 7 tests
+test a_doubled_opening_brace_is_the_text_of_one ... ok
+test a_fragment_is_split_off_at_the_last_hash_a_number_a_line_and_anything_else_a_field ... ok
+test a_line_is_taken_without_its_ending_and_a_field_after_the_first_line ... ok
+test a_value_without_references_is_its_text ... ok
+test an_opening_without_its_closing_brace_is_an_error_saying_where ... ok
+test references_inside_a_value_run_to_the_first_closing_brace ... ok
+test the_whole_value_form_is_the_rest_of_the_value_as_it_is ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+[1m[92m     Running[0m tests/text.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/layeredcfg/7118863f6c40f0d4/out/text-7118863f6c40f0d4)
 
 running 8 tests
 test a_boolean_is_one_of_its_words ... ok
@@ -151,6 +186,6 @@ test strip_booleans_and_lists_take_off_python_whitespace ... ok
 test utf8_is_checked ... ok
 test whitespace_beyond_ascii_is_unicodes_and_digits_are_ascii ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
 
 xtask: miri: succeeded

@@ -9,33 +9,33 @@ $ cargo +nightly-2026-10-28 llvm-cov --locked --branch --no-report
 warning: --branch option is unstable
 info: cargo-llvm-cov currently setting cfg(coverage) and cfg(coverage_nightly); you can opt-out it by passing --no-cfg-coverage and --no-cfg-coverage-nightly
 [1m[92m Downloading[0m crates ...
-[1m[92m  Downloaded[0m once_cell v1.21.4
-[1m[92m  Downloaded[0m pyo3-macros-backend v0.30.1
-[1m[92m  Downloaded[0m serde_spanned v1.1.2
 [1m[92m  Downloaded[0m equivalent v1.0.3
-[1m[92m  Downloaded[0m target-lexicon v0.13.5
-[1m[92m  Downloaded[0m toml_writer v1.1.3+spec-1.1.0
+[1m[92m  Downloaded[0m heck v0.5.0
+[1m[92m  Downloaded[0m serde_spanned v1.1.2
 [1m[92m  Downloaded[0m pyo3-macros v0.30.1
+[1m[92m  Downloaded[0m toml_writer v1.1.3+spec-1.1.0
+[1m[92m  Downloaded[0m target-lexicon v0.13.5
+[1m[92m  Downloaded[0m pyo3-build-config v0.30.1
 [1m[92m  Downloaded[0m toml_parser v1.1.5+spec-1.1.0
-[1m[92m  Downloaded[0m hashbrown v0.17.1
+[1m[92m  Downloaded[0m once_cell v1.21.4
+[1m[92m  Downloaded[0m toml_datetime v1.1.2+spec-1.1.0
 [1m[92m  Downloaded[0m indexmap v2.14.2
 [1m[92m  Downloaded[0m toml v1.1.8+spec-1.1.0
-[1m[92m  Downloaded[0m toml_datetime v1.1.2+spec-1.1.0
-[1m[92m  Downloaded[0m pyo3-build-config v0.30.1
-[1m[92m  Downloaded[0m syn v3.0.9
-[1m[92m  Downloaded[0m heck v0.5.0
+[1m[92m  Downloaded[0m hashbrown v0.17.1
 [1m[92m  Downloaded[0m pyo3-ffi v0.30.1
+[1m[92m  Downloaded[0m pyo3-macros-backend v0.30.1
+[1m[92m  Downloaded[0m syn v3.0.9
 [1m[92m  Downloaded[0m libc v0.2.191
 [1m[92m  Downloaded[0m pyo3 v0.30.1
 [1m[92m   Compiling[0m libc v0.2.191
-[1m[92m   Compiling[0m target-lexicon v0.13.5
+[1m[92m   Compiling[0m equivalent v1.0.3
 [1m[92m   Compiling[0m hashbrown v0.17.1
 [1m[92m   Compiling[0m winnow v1.0.4
-[1m[92m   Compiling[0m equivalent v1.0.3
+[1m[92m   Compiling[0m target-lexicon v0.13.5
 [1m[92m   Compiling[0m toml_parser v1.1.5+spec-1.1.0
-[1m[92m   Compiling[0m indexmap v2.14.2
 [1m[92m   Compiling[0m serde_spanned v1.1.2
 [1m[92m   Compiling[0m toml_datetime v1.1.2+spec-1.1.0
+[1m[92m   Compiling[0m indexmap v2.14.2
 [1m[92m   Compiling[0m proc-macro2 v1.0.107
 [1m[92m   Compiling[0m pyo3-build-config v0.30.1
 [1m[92m   Compiling[0m unicode-ident v1.0.27
@@ -43,19 +43,19 @@ info: cargo-llvm-cov currently setting cfg(coverage) and cfg(coverage_nightly); 
 [1m[92m   Compiling[0m toml v1.1.8+spec-1.1.0
 [1m[92m   Compiling[0m pyo3-macros-backend v0.30.1
 [1m[92m   Compiling[0m heck v0.5.0
-[1m[92m   Compiling[0m once_cell v1.21.4
-[1m[92m   Compiling[0m layeredcfg v0.2.1 (./crates/layeredcfg)
+[1m[92m   Compiling[0m layeredcfg v0.3.0 (./crates/layeredcfg)
 [1m[92m   Compiling[0m pyo3-ffi v0.30.1
 [1m[92m   Compiling[0m pyo3 v0.30.1
 [1m[92m   Compiling[0m syn v3.0.9
+[1m[92m   Compiling[0m once_cell v1.21.4
 [1m[92m   Compiling[0m pyo3-macros v0.30.1
-[1m[92m   Compiling[0m layeredcfg-python v0.2.1 (./crates/layeredcfg-python)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 11.81s
-[1m[92m     Running[0m unittests src/lib.rs (target/llvm-cov-target/debug/build/layeredcfg/daa848ec8b05f5f6/out/layeredcfg-daa848ec8b05f5f6)
+[1m[92m   Compiling[0m layeredcfg-python v0.3.0 (./crates/layeredcfg-python)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 9.02s
+[1m[92m     Running[0m unittests src/lib.rs (target/llvm-cov-target/debug/build/layeredcfg/56c6e07ba96d61c2/out/layeredcfg-56c6e07ba96d61c2)
 
 running 8 tests
-test passwd::tests::a_buffer_too_small_doubles_up_to_the_limit_and_then_the_lookup_fails ... ok
 test passwd::tests::a_signal_makes_the_call_again_a_few_times_and_another_error_fails_at_once ... ok
+test passwd::tests::a_buffer_too_small_doubles_up_to_the_limit_and_then_the_lookup_fails ... ok
 test passwd::tests::an_entry_found_is_its_directory_and_no_user_or_no_directory_is_nothing ... ok
 test passwd::tests::read_copies_the_directory_out_of_the_buffer_and_reports_the_rest ... ok
 test passwd::tests::system::a_buffer_too_small_for_the_real_entry_grows_until_it_fits ... ok
@@ -63,54 +63,54 @@ test passwd::tests::the_buffer_starts_at_the_size_the_system_suggests_or_else_at
 test passwd::tests::system::no_such_user_and_a_name_no_user_can_have_are_nothing ... ok
 test passwd::tests::system::the_current_user_is_found_by_id_and_by_name_with_the_home_the_system_gives ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-[1m[92m     Running[0m tests/beyond_ascii.rs (target/llvm-cov-target/debug/build/layeredcfg/985d3fd61e1331ec/out/beyond_ascii-985d3fd61e1331ec)
+[1m[92m     Running[0m tests/beyond_ascii.rs (target/llvm-cov-target/debug/build/layeredcfg/242c96869a0c221a/out/beyond_ascii-242c96869a0c221a)
 
 running 1 test
 test digits_and_whitespace_beyond_ascii_are_read_as_set ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/config.rs (target/llvm-cov-target/debug/build/layeredcfg/523965d86dfc3685/out/config-523965d86dfc3685)
+[1m[92m     Running[0m tests/config.rs (target/llvm-cov-target/debug/build/layeredcfg/7c20672295b126de/out/config-7c20672295b126de)
 
 running 32 tests
 test a_key_written_twice_is_the_setting_its_first_one_says ... ok
-test a_home_of_slashes_or_none_is_read_as_python_reads_it ... ok
 test a_file_is_found_from_a_directory_upwards ... ok
 test a_mistake_in_a_key_of_a_user_file_is_where_the_key_is ... ok
 test a_path_setting_has_the_home_expanded_and_a_relative_one_joined_to_the_root ... ok
-test a_layer_turned_off_is_not_read_while_the_environment_still_gives_the_home_and_names_in_the_files ... ok
+test a_home_of_slashes_or_none_is_read_as_python_reads_it ... ok
 test a_secret_in_a_user_file_is_kept_out_of_the_message ... ok
 test a_secret_value_is_kept_out_of_the_message_of_its_error ... ok
-test an_override_is_checked_as_it_is_set_and_kept_in_the_order_first_set_as_text_that_sets_it_again ... ok
+test a_layer_turned_off_is_not_read_while_the_environment_still_gives_the_home_and_names_in_the_files ... ok
 test a_snapshot_keeps_which_file_each_value_came_from ... ok
+test an_override_is_checked_as_it_is_set_and_kept_in_the_order_first_set_as_text_that_sets_it_again ... ok
 test defaults_that_no_other_layer_could_write_are_refused ... ok
 test files_that_are_not_there_or_are_no_files_are_passed_over ... ok
-test keys_in_tomllib_order ... ok
-test each_layer_wins_over_the_one_below_and_each_value_is_converted_to_its_default_type ... ok
 test found_upwards_from_where_a_path_really_is ... ok
+test keys_in_tomllib_order ... ok
 test overrides_of_a_snapshot_of_another_configuration_are_left_out_without_a_panic ... ok
+test each_layer_wins_over_the_one_below_and_each_value_is_converted_to_its_default_type ... ok
 test persist_into_a_file_that_a_later_file_outranks_does_not_claim_the_value ... ok
-test persist_keeps_the_permissions_but_not_the_special_bits_and_writes_no_file_it_cannot_look_at ... ok
 test persist_refuses_a_line_a_quote_never_closed_would_take_in ... ok
+test persist_keeps_the_permissions_but_not_the_special_bits_and_writes_no_file_it_cannot_look_at ... ok
 test persist_refuses_a_name_no_env_style_file_can_have ... ok
-test persist_writes_a_link_target_and_keeps_the_link ... ok
 test persist_writes_the_target_of_a_link_whose_target_is_not_there_yet ... ok
+test persist_writes_a_link_target_and_keeps_the_link ... ok
 test problems_are_the_values_of_the_environment_and_the_files_that_do_not_convert_with_where_they_are ... ok
 test secrets_are_shown_masked_when_they_have_a_value ... ok
 test the_defaults_say_which_settings_there_are_in_the_file_order_and_their_types ... ok
 test the_process_environment_has_no_variable_of_a_name_none_can_have ... ok
 test text_not_utf8_is_no_value_the_defaults_file_must_be_a_file_a_float_of_minus_2_pow_63_is_an_integer ... ok
-test persist_replaces_the_setting_line_keeps_the_file_other_lines_and_permissions_and_holds_at_once ... ok
 test a_user_file_with_a_mistake_is_refused_with_where_the_mistake_is ... ok
+test persist_replaces_the_setting_line_keeps_the_file_other_lines_and_permissions_and_holds_at_once ... ok
 test the_user_files_lie_between_the_defaults_and_the_env_style_files_a_later_one_winning ... ok
 test without_home_and_for_a_name_the_password_database_gives_the_home ... ok
 test writers_at_the_same_time_leave_a_whole_file_and_no_temporary_ones ... ok
 
-test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
 
-[1m[92m     Running[0m tests/envfile.rs (target/llvm-cov-target/debug/build/layeredcfg/35bc7c0df394d33d/out/envfile-35bc7c0df394d33d)
+[1m[92m     Running[0m tests/envfile.rs (target/llvm-cov-target/debug/build/layeredcfg/bddcf7578ebf695c/out/envfile-bddcf7578ebf695c)
 
 running 11 tests
 test a_later_assignment_wins_crlf_line_ends_are_read ... ok
@@ -118,8 +118,8 @@ test a_comment_after_the_equals_sign_a_byte_order_mark_other_line_ends_form_feed
 test a_name_line_is_replaced_later_ones_dropped_every_other_line_kept ... ok
 test a_quote_never_closed_at_the_end_is_not_given_the_line_added ... ok
 test a_reference_takes_the_file_own_earlier_value_then_the_environment_then_the_default ... ok
-test a_value_is_written_so_that_it_reads_back_as_it_is ... ok
 test names_values_comments_and_export ... ok
+test a_value_is_written_so_that_it_reads_back_as_it_is ... ok
 test quoted_values ... ok
 test replace_takes_a_quoted_value_lines_as_one_and_keeps_every_other_byte ... ok
 test whitespace_beyond_ascii_is_whitespace_as_python_dotenv_takes_it ... ok
@@ -127,21 +127,56 @@ test what_names_put_into_values_is_bounded ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m tests/text.rs (target/llvm-cov-target/debug/build/layeredcfg/6fa192a556e670e7/out/text-6fa192a556e670e7)
+[1m[92m     Running[0m tests/pass.rs (target/llvm-cov-target/debug/build/layeredcfg/67c3b733f0c6fda9/out/pass-67c3b733f0c6fda9)
+
+running 16 tests
+test a_default_that_refers_to_pass_is_refused_and_one_that_escapes_is_text ... ok
+test a_reference_for_a_setting_that_is_not_text_is_a_value_that_does_not_convert ... ok
+test a_fragment_that_is_no_line_number_or_field_is_refused_without_running_pass ... ok
+test a_value_that_refers_to_pass_is_shown_masked_without_pass_being_run ... ok
+test a_reference_written_wrongly_is_an_error_and_a_problem_found_without_running_pass ... ok
+test an_entry_is_read_once_until_the_files_are_read_again_and_its_value_is_in_no_message ... ok
+test an_entry_is_read_once_whatever_lines_are_taken_of_it ... ok
+test every_layer_above_the_defaults_takes_references_on_its_final_text ... ok
+test pass_is_run_as_pass_from_path_and_given_30_seconds_unless_the_options_say_otherwise ... ok
+test a_fragment_takes_a_line_by_its_number_or_a_field_by_its_name ... ok
+test a_whole_value_reference_is_the_first_line_of_its_entry ... ok
+test references_inside_a_value_are_replaced_and_what_pass_gives_is_not_read_again ... ok
+test persist_writes_the_references_as_given_never_what_pass_gives ... ok
+test with_references_off_the_text_is_as_written_and_pass_never_runs ... ok
+test the_two_forms_pass_through_a_shell_unquoted ... ok
+test each_way_pass_can_fail_is_its_own_error_with_the_setting_the_entry_and_what_pass_said ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+[1m[92m     Running[0m tests/reference.rs (target/llvm-cov-target/debug/build/layeredcfg/a003d71690e622f4/out/reference-a003d71690e622f4)
+
+running 7 tests
+test a_doubled_opening_brace_is_the_text_of_one ... ok
+test a_fragment_is_split_off_at_the_last_hash_a_number_a_line_and_anything_else_a_field ... ok
+test a_line_is_taken_without_its_ending_and_a_field_after_the_first_line ... ok
+test a_value_without_references_is_its_text ... ok
+test an_opening_without_its_closing_brace_is_an_error_saying_where ... ok
+test references_inside_a_value_run_to_the_first_closing_brace ... ok
+test the_whole_value_form_is_the_rest_of_the_value_as_it_is ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/text.rs (target/llvm-cov-target/debug/build/layeredcfg/32bf108a7dd89550/out/text-32bf108a7dd89550)
 
 running 8 tests
 test a_boolean_is_one_of_its_words ... ok
 test a_list_is_comma_separated_each_item_stripped_and_the_empty_ones_left_out ... ok
 test floats_are_read_as_python_float_reads_them ... ok
 test floats_are_written_as_python_repr_writes_them ... ok
+test utf8_is_checked ... ok
 test integers_are_read_as_python_int_reads_them ... ok
 test whitespace_beyond_ascii_is_unicodes_and_digits_are_ascii ... ok
 test strip_booleans_and_lists_take_off_python_whitespace ... ok
-test utf8_is_checked ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (target/llvm-cov-target/debug/build/layeredcfg-python/582a70640ecd993c/out/_core-582a70640ecd993c)
+[1m[92m     Running[0m unittests src/lib.rs (target/llvm-cov-target/debug/build/layeredcfg-python/db5ede5fb8741f95/out/_core-db5ede5fb8741f95)
 
 running 0 tests
 

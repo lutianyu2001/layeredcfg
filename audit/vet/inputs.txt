@@ -9,7 +9,7 @@ c37ded6125e14d627ddbd78df0e3d21e001c71fb	Cargo.toml
 dc3d4f91713cfc65ab90d169d63fd1505d33dfe5	supply-chain/config.toml
 4401994e653c858a2ac81574abeab3992b2eeb44	supply-chain/imports.lock
 6e9873f7de6067255be6b14f9fc7fe2b4a0b8893	xtask/Cargo.toml
-ba6f0e6515dfc20b032a943b3dbc050aff726b76	xtask/src/main.rs
+e11a44a31effc0edbcdac7ae2bd8f804cc0b8e6b	xtask/src/main.rs
 c1930b545baab252c81e949bf4b04144be5c14e9	xtask/src/run.rs
-662b861769e0342c4af556300bbaf8e5e0093e13	xtask/src/tasks/mod.rs
+ca8b41fe6a4249175d1c5da36fc40316b20e6a7b	xtask/src/tasks/mod.rs
 c67c76e148a59e0c5aa9c4553ece4c187d56e02f	xtask/src/tasks/vet.rs
