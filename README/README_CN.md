@@ -36,7 +36,7 @@
 一个 TOML 默认值文件说明有哪些配置项，每一项是什么类型：就是它默认值的类型。一个配置项的值取自有它的最高一层，
 
 ```text
-默认值（TOML 文件）  <  用户的 TOML 文件  <  环境变量写法的文件  <  环境变量  <  覆盖（命令行）
+defaults (the TOML file)  <  the user's TOML files  <  env-style files  <  the environment  <  overrides (the command line)
 ```
 
 并转换成默认值的类型。转换不了就是错，绝不猜：布尔值写成 `ture` 是写错了，不是假。用户的 TOML 文件用的是默认值文件里的键。配置项在环境变量和环境变量写法的文件里的名字是前缀加上键名，大写、点换成下划线：前缀是 `APP_` 时，`server.port` 是 `APP_SERVER_PORT`。文字类型的配置项的值可以引用 pass（标准的 Unix 密码管理器）里的条目，不必写出密钥本身。程序用不到的层可以关掉。
