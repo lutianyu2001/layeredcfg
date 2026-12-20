@@ -32,10 +32,10 @@ between two versions).
 
 ## Unsafe Code
 
-`layeredcfg-python` has `#![forbid(unsafe_code)]`. `layeredcfg` denies `unsafe` code but in `src/passwd.rs`, the
-lookup of a home directory in the password database through the C library (17 expressions as `cargo geiger` counts
-them; SECURITY.md says how it is checked). The rest of the `unsafe` code that runs is the dependencies'. As
-`cargo geiger` counts it (used / present):
+`layeredcfg-python` has `#![forbid(unsafe_code)]`. `layeredcfg` denies `unsafe` code but in
+`src/sys/unix/passwd.rs`, the lookup of a home directory in the password database through the C library (17
+expressions as `cargo geiger` counts them; SECURITY.md says how it is checked). The rest of the `unsafe` code that
+runs is the dependencies'. As `cargo geiger` counts it (used / present):
 
 | Crate | Expressions | Why it has `unsafe` code |
 |---|---|---|

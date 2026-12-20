@@ -6,116 +6,12 @@
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use layeredcfg::{Config, Environment, ErrorKind, Options, Raw, Source, Type, Value, find_upward};
 
-const DEFAULTS: &str = r#"# The test's defaults.
-[server]
-port = 8420
-host = "0.0.0.0"
-
-[notify]
-enabled = true
-topic = ""
-token = ""
-
-[quota]
-ratio = 1.0
-hosts = []
-
-[log]
-max_mib = 10.0
-dir = "data/logs"
-"#;
-
-/// A directory of the test's own, removed when it is dropped.
-struct Scratch {
-    dir: PathBuf,
-}
-
-impl Scratch {
-    fn new() -> Self {
-        static COUNT: AtomicUsize = AtomicUsize::new(0);
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos());
-        let name = format!("layeredcfg-test-{}-{}-{nanos}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-        let dir = std::env::temp_dir().join(name);
-        fs::create_dir_all(&dir).unwrap();
-        Scratch { dir }
-    }
-
-    fn write(&self, name: &str, text: impl AsRef<[u8]>) -> PathBuf {
-        let path = self.dir.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, text).unwrap();
-        path
-    }
-
-    fn read(path: &Path) -> String {
-        fs::read_to_string(path).unwrap()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.dir);
-    }
-}
-
-/// An environment the test sets as it likes.
-#[derive(Clone, Default)]
-struct FakeEnvironment {
-    values: Arc<Mutex<BTreeMap<OsString, OsString>>>,
-}
-
-impl FakeEnvironment {
-    fn set(&self, name: &str, value: &str) {
-        self.values.lock().unwrap().insert(name.into(), value.into());
-    }
-
-    fn value(&self, name: &str) -> Option<OsString> {
-        self.values.lock().unwrap().get(OsStr::new(name)).cloned()
-    }
-
-    fn get(&self) -> Environment {
-        let values = Arc::clone(&self.values);
-        Environment::new(move |name: &OsStr| values.lock().unwrap().get(name).cloned())
-    }
-}
-
-fn options(environment: &FakeEnvironment, files: &[&Path]) -> Options {
-    Options {
-        prefix: "APP_".to_owned(),
-        files: files.iter().map(|file| file.to_path_buf()).collect(),
-        root: Some("/srv/app".into()),
-        file_only: ["log.max_mib".to_owned()].into(),
-        persisted: ["quota.ratio".to_owned()].into(),
-        secret: ["notify.topic".to_owned(), "notify.token".to_owned()].into(),
-        environment: environment.get(),
-        ..Options::default()
-    }
-}
-
-fn plain(environment: &FakeEnvironment) -> Options {
-    Options { environment: environment.get(), ..Options::default() }
-}
-
-fn parse(toml: &str, options: Options) -> Config {
-    Config::parse(toml, options, "defaults").unwrap()
-}
-
-fn get(config: &Config, key: &str) -> Value {
-    config.get(key).unwrap()
-}
-
-fn mode(path: &Path) -> u32 {
-    fs::metadata(path).unwrap().permissions().mode() & 0o7777
-}
+mod common;
+use common::*;
 
 #[test]
 fn the_defaults_say_which_settings_there_are_in_the_file_order_and_their_types() {
@@ -276,31 +172,6 @@ fn a_secret_value_is_kept_out_of_the_message_of_its_error() {
 }
 
 #[test]
-fn persist_keeps_the_permissions_but_not_the_special_bits_and_writes_no_file_it_cannot_look_at() {
-    let scratch = Scratch::new();
-    let environment = FakeEnvironment::default();
-    let file = scratch.write(".env", "APP_QUOTA_RATIO=0.1\n");
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o4640)).unwrap();
-    let mut config = parse(DEFAULTS, options(&environment, &[&file]));
-    config.persist("quota.ratio", "0.2", None).unwrap();
-    assert_eq!(mode(&file), 0o640);
-    // Behind a directory that may not be looked into: an error, not a new file over whatever is there.
-    let locked = scratch.write("locked/.env", "APP_QUOTA_RATIO=0.1\n");
-    let directory = locked.parent().unwrap().to_path_buf();
-    fs::set_permissions(&directory, fs::Permissions::from_mode(0o000)).unwrap();
-    let root = fs::metadata(&locked).is_ok(); // who looks into any directory
-    let refused = config.persist("quota.ratio", "0.3", Some(&locked));
-    fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
-    if root {
-        return;
-    }
-    let error = refused.unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::Io);
-    assert!(error.message().contains("cannot read"), "{}", error.message());
-    assert_eq!(Scratch::read(&locked), "APP_QUOTA_RATIO=0.1\n");
-}
-
-#[test]
 fn overrides_of_a_snapshot_of_another_configuration_are_left_out_without_a_panic() {
     let environment = FakeEnvironment::default();
     let mut other = parse("elsewhere = 1\n", plain(&environment));
@@ -333,6 +204,7 @@ fn files_that_are_not_there_or_are_no_files_are_passed_over() {
 fn a_path_setting_has_the_home_expanded_and_a_relative_one_joined_to_the_root() {
     let environment = FakeEnvironment::default();
     environment.set("HOME", "/home/someone/");
+    environment.set("USERPROFILE", "/home/someone/");
     let mut config = parse(DEFAULTS, options(&environment, &[]));
     assert_eq!(config.path("log.dir").unwrap(), Path::new("/srv/app/data/logs"));
     config.set("log.dir", "~/logs").unwrap();
@@ -342,16 +214,14 @@ fn a_path_setting_has_the_home_expanded_and_a_relative_one_joined_to_the_root() 
 }
 
 #[test]
-fn persist_replaces_the_setting_line_keeps_the_file_other_lines_and_permissions_and_holds_at_once() {
+fn persist_replaces_the_setting_line_keeps_the_file_other_lines_and_holds_at_once() {
     let scratch = Scratch::new();
     let environment = FakeEnvironment::default();
     let file = scratch
         .write(".env.local", "# ntfy\nAPP_NOTIFY_TOPIC=secret\nexport APP_QUOTA_RATIO=0.1\nAPP_QUOTA_RATIO=0.2\n");
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
     let mut config = parse(DEFAULTS, options(&environment, &[&file]));
     assert_eq!(config.persist("quota.ratio", "0.45", None).unwrap(), Value::Float(0.45));
     assert_eq!(Scratch::read(&file), "# ntfy\nAPP_NOTIFY_TOPIC=secret\nAPP_QUOTA_RATIO=0.45\n");
-    assert_eq!(mode(&file), 0o600);
     let mut writing = file.as_os_str().to_owned();
     writing.push(".writing");
     assert!(!Path::new(&writing).exists());
@@ -372,11 +242,10 @@ fn persist_replaces_the_setting_line_keeps_the_file_other_lines_and_permissions_
     assert!(config.persist("server.port", "1", None).is_err());
     assert!(config.persist("quota.ratio", "soon", None).is_err());
     assert_eq!(Scratch::read(&file), "# ntfy\nAPP_NOTIFY_TOPIC=secret\nAPP_QUOTA_RATIO=0.3\n");
-    // A new file is made with 0600.
+    // A new file is made.
     let other = scratch.dir.join("new.env");
     config.persist("quota.ratio", "2", Some(&other)).unwrap();
     assert_eq!(Scratch::read(&other), "APP_QUOTA_RATIO=2.0\n");
-    assert_eq!(mode(&other), 0o600);
 }
 
 #[test]
@@ -401,19 +270,6 @@ fn persist_into_a_file_that_a_later_file_outranks_does_not_claim_the_value() {
     config.reload_files().unwrap();
     assert_eq!(get(&config, "quota.ratio"), Value::Float(0.9));
     assert_eq!(Scratch::read(&low), "APP_QUOTA_RATIO=0.5\n");
-}
-
-#[test]
-fn persist_writes_a_link_target_and_keeps_the_link() {
-    let scratch = Scratch::new();
-    let environment = FakeEnvironment::default();
-    let real = scratch.write("real.env", "APP_QUOTA_RATIO=0.1\n");
-    let link = scratch.dir.join(".env.local");
-    std::os::unix::fs::symlink(&real, &link).unwrap();
-    let mut config = parse(DEFAULTS, options(&environment, &[&link]));
-    config.persist("quota.ratio", 0.4, None).unwrap();
-    assert!(link.is_symlink());
-    assert_eq!(Scratch::read(&real), "APP_QUOTA_RATIO=0.4\n");
 }
 
 #[test]
@@ -460,7 +316,7 @@ fn text_not_utf8_is_no_value_the_defaults_file_must_be_a_file_a_float_of_minus_2
     let mut config = parse(DEFAULTS, options(&environment, &[&file]));
     assert!(config.get("server.host").is_err());
     assert_eq!(config.problems().len(), 1);
-    assert_eq!(config.problems()[0].text.as_bytes(), b"caf\xE9");
+    assert!(config.problems()[0].text.to_str().is_none());
     assert!(Config::load(&scratch.dir, options(&environment, &[])).is_err());
     config.set("server.port", -9_223_372_036_854_775_808.0).unwrap();
     assert_eq!(get(&config, "server.port"), Value::Int(i64::MIN));
@@ -518,23 +374,6 @@ fn persist_refuses_a_name_no_env_style_file_can_have() {
     assert_eq!(error.kind(), ErrorKind::Io);
     assert!(error.message().contains("A B is no name an env-style file can have"), "{}", error.message());
     assert_eq!(Scratch::read(&file), "");
-}
-
-#[test]
-fn persist_writes_the_target_of_a_link_whose_target_is_not_there_yet() {
-    let scratch = Scratch::new();
-    let environment = FakeEnvironment::default();
-    let link = scratch.dir.join(".env.local");
-    std::os::unix::fs::symlink("real.env", &link).unwrap();
-    let options = Options { write_file: Some(link.clone()), ..options(&environment, &[]) };
-    let mut config = parse(DEFAULTS, options);
-    config.persist("quota.ratio", "0.5", None).unwrap();
-    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
-    assert_eq!(Scratch::read(&scratch.dir.join("real.env")), "APP_QUOTA_RATIO=0.5\n");
-}
-
-fn with_user_files(environment: &FakeEnvironment, user_files: &[&Path], files: &[&Path]) -> Options {
-    Options { user_files: user_files.iter().map(|file| file.to_path_buf()).collect(), ..options(environment, files) }
 }
 
 #[test]
@@ -654,6 +493,7 @@ fn a_layer_turned_off_is_not_read_while_the_environment_still_gives_the_home_and
     let scratch = Scratch::new();
     let environment = FakeEnvironment::default();
     environment.set("HOME", "/home/someone");
+    environment.set("USERPROFILE", "/home/someone");
     environment.set("HOST", "h.lan");
     environment.set("APP_SERVER_PORT", "9003");
     let user = scratch.write("user.toml", "server.port = 9001\nlog.dir = \"~/logs\"\n");
@@ -720,38 +560,4 @@ fn a_mistake_in_a_key_of_a_user_file_is_where_the_key_is() {
     assert_eq!(at(&mut config, "server.prot = 1\n"), "u.toml:1:8");
     assert_eq!(at(&mut config, "[servers]\nport = 1\n"), "u.toml:1:2");
     assert_eq!(at(&mut config, "[server]\nport = \"x\"\n"), "u.toml:2:8"); // the value
-}
-
-#[test]
-fn a_home_of_slashes_or_none_is_read_as_python_reads_it() {
-    let environment = FakeEnvironment::default();
-    let mut config = parse(DEFAULTS, options(&environment, &[]));
-    config.set("log.dir", "~/logs").unwrap();
-    // An empty HOME expands nothing, where Python's expanduser makes ~/logs /logs: the path stays relative.
-    for (home, expanded) in [("/home/someone///", "/home/someone/logs"), ("/", "/logs"), ("", "/srv/app/~/logs")] {
-        environment.set("HOME", home);
-        assert_eq!(config.path("log.dir").unwrap(), Path::new(expanded), "HOME={home:?}");
-    }
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "the password database is the C library's, which Miri cannot call")]
-fn without_home_and_for_a_name_the_password_database_gives_the_home() {
-    use std::os::unix::ffi::OsStringExt as _;
-    let environment = FakeEnvironment::default(); // no HOME
-    let mut config = parse(DEFAULTS, options(&environment, &[]));
-    let name = std::process::Command::new("id").arg("-un").output().unwrap();
-    let name = String::from_utf8(name.stdout).unwrap().trim_end().to_owned();
-    config.set("log.dir", "~/logs").unwrap();
-    let mine = config.path("log.dir").unwrap();
-    assert!(mine.is_absolute() && mine.ends_with("logs"), "{}", mine.display());
-    config.set("log.dir", format!("~{name}/logs")).unwrap();
-    assert_eq!(config.path("log.dir").unwrap(), mine);
-    config.set("log.dir", "~root/x").unwrap();
-    let root = config.path("log.dir").unwrap();
-    assert!(root.is_absolute() && root.ends_with("x"), "{}", root.display());
-    // No such user: as it is, relative, so joined to the root. (A value that is not UTF-8 is no string's.)
-    config.set("log.dir", "~layeredcfg-no-such-user/x").unwrap();
-    assert_eq!(config.path("log.dir").unwrap(), Path::new("/srv/app/~layeredcfg-no-such-user/x"));
-    assert!(config.set("log.dir", OsString::from_vec(b"~r\xffot/x".to_vec())).is_err());
 }

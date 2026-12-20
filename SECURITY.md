@@ -57,11 +57,11 @@ wheel runs any of it. `cargo xtask` runs it, with the versions of its tools and 
 
 | Check | What it covers | Command | Toolchain |
 |---|---|---|---|
-| `unsafe_code` lints | The binding forbids `unsafe` code; the library denies it outside `src/passwd.rs`, the lookup in the password database, whose every block clippy makes say why it is sound (`undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`); the dependencies' is counted in [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md) | built in | |
-| Review | That the code with `unsafe` (`src/passwd.rs`), and any C, C++ or assembly, was read by a person or an agent as it is now: each review in `audit/reviews/` names the files it covers with their sha256, so that any change to one, a comment's too, wants it read again | `cargo xtask review` | |
+| `unsafe_code` lints | The binding forbids `unsafe` code; the library denies it outside `src/sys/unix/passwd.rs`, the lookup in the password database, whose every block clippy makes say why it is sound (`undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`); the dependencies' is counted in [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md) | built in | |
+| Review | That the code with `unsafe` (`src/sys/unix/passwd.rs`), and any C, C++ or assembly, was read by a person or an agent as it is now: each review in `audit/reviews/` names the files it covers with their sha256, so that any change to one, a comment's too, wants it read again | `cargo xtask review` | |
 | Tests | The layers, the conversions, persist, the readers of text and of env-style files, the references to pass (with a program of the tests' own in its place: each way it can fail, the timeout, the entry as one argument); each condition of the masking of secrets and of the checks persist makes before writing | `pixi run test` | stable |
 | Miri | The 71 tests of `layeredcfg` that start no program, 66 integration tests and 5 unit tests, without undefined behaviour (not the 8 that run a program, pass or a shell in its place, which Miri cannot, nor the binding, which calls the C API of Python) | `cargo xtask miri` | nightly |
-| AddressSanitizer | The tests of `src/passwd.rs`, which call into the C library, without a read or write out of bounds, a use after free or a leak; the C library's own code is not instrumented, its string and memory functions are checked where they are called (Linux, x86_64 or aarch64) | `cargo xtask asan` | nightly |
+| AddressSanitizer | The tests of `src/sys/unix/passwd.rs`, which call into the C library, without a read or write out of bounds, a use after free or a leak; the C library's own code is not instrumented, its string and memory functions are checked where they are called (Linux, x86_64 or aarch64) | `cargo xtask asan` | nightly |
 | Branch coverage | Which branches the Rust tests do not take, to find conditions left untested | `cargo xtask coverage` | nightly |
 | Kani | For every input up to 6 bytes, whatever is whitespace or a digit beyond ASCII: UTF-8 decoded as the standard library does, whitespace stripped only between characters, integers and booleans without panic or overflow, lists cut at their commas and nowhere else; for every ASCII input up to 6 bytes: whitespace stripped once and for all, integers as `str::parse` reads them; integers of 21 bytes at the edges of 64 bits | `cargo xtask kani` | Kani's own |
 | Fuzzing | Each target an hour on a workstation, four hours in CI (see below) | `cargo xtask fuzz` | nightly |
@@ -211,10 +211,11 @@ Each says what it does not cover.
 - **`find_upward` does not check who owns what it finds.** A file found in a directory others can write into (under
   `/tmp`, say) is theirs: a program should look upward only from directories of its user.
 - **`~name` in a path looks the user up** in the password database, which can go over the network (LDAP, NIS).
-  The lookup is this project's only `unsafe` code (`src/passwd.rs`, the C library's `getpwuid_r` and `getpwnam_r`):
-  Miri and Kani cannot follow it into the C library, so the tests alone check it, under AddressSanitizer too
-  (`cargo xtask asan`), against `getent` and `dscl`, with
-  a buffer that has to grow; a name with a NUL is no user's, and the buffer stops growing at a mebibyte.
+  The lookup is this project's only `unsafe` code (`src/sys/unix/passwd.rs`, the C library's `getpwuid_r` and
+  `getpwnam_r`): Miri and Kani cannot follow it into the C library, so the tests alone check it, under
+  AddressSanitizer too (`cargo xtask asan`), against `getent` and `dscl`, with a buffer that has to grow; a name
+  with a NUL is no user's, and the buffer stops growing at a mebibyte. On Windows, as in Python, `~name` is the
+  directory of that name beside the user's own home, when that home is named after the user, and nothing is looked up.
 - **Messages have names and values as they are.** The core escapes only `"` and `\` in a value; Python's
   `invalid_value` message has the value's `repr`, but names of files and settings, and the core's messages about files
   and the defaults, are as they are; what pass wrote to its standard error has its control characters made spaces. A

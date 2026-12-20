@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use toml::Spanned;
@@ -12,7 +11,7 @@ use crate::files::{self, read_file, replace_file};
 use crate::reference::{self, Part, Pick, Target};
 use crate::{
     Detail, Error, ErrorKind, FileValue, Options, PassFailure, Problem, ProblemKind, Raw, Result, Source, State, Type,
-    UserValue, Value, Written, envfile, pass, text,
+    UserValue, Value, Written, envfile, pass, sys, text,
 };
 
 /// Text as it appears in a message: quoted, with `"` and `\` escaped.
@@ -99,7 +98,7 @@ fn truthy(value: &Value) -> bool {
 fn convert_to(ty: Type, raw: &Raw) -> Option<Value> {
     match raw {
         Raw::Text(text) => {
-            let text = std::str::from_utf8(text.as_bytes()).ok()?; // every layer's text is UTF-8
+            let text = std::str::from_utf8(text.as_encoded_bytes()).ok()?; // every layer's text is UTF-8
             match ty {
                 Type::Bool => text::parse_bool(text.as_bytes()).map(Value::Bool),
                 Type::Int => text::parse_int(text.as_bytes()).map(Value::Int),
@@ -784,14 +783,14 @@ impl Config {
         }
         let mut read = BTreeMap::new();
         if self.is_on(Source::File) {
-            let lookup = |name: &[u8]| self.env(OsStr::from_bytes(name)).map(OsString::into_vec);
+            let lookup = |name: &[u8]| self.env(&sys::os_string(name.to_vec())).map(OsString::into_encoded_bytes);
             for file in &self.options.files {
                 if file.as_os_str().is_empty() || !file.is_file() {
                     continue;
                 }
                 for assignment in envfile::parse(&read_file(file)?, &lookup) {
-                    let value = FileValue { text: OsString::from_vec(assignment.value), file: Some(file.clone()) };
-                    read.insert(OsString::from_vec(assignment.name), value);
+                    let value = FileValue { text: sys::os_string(assignment.value), file: Some(file.clone()) };
+                    read.insert(sys::os_string(assignment.name), value);
                 }
             }
         }
@@ -942,18 +941,20 @@ impl Config {
         let text = typed.to_string();
         let cannot =
             |why: &str| Error::new(ErrorKind::Io, key, format!("cannot write {key} into {}: {why}", target.display()));
-        if !envfile::parse(&[name.as_bytes(), b"=x"].concat(), &|_| None).iter().any(|a| a.name == name.as_bytes()) {
+        if !envfile::parse(&[name.as_encoded_bytes(), b"=x"].concat(), &|_| None)
+            .iter()
+            .any(|a| a.name == name.as_encoded_bytes())
+        {
             return Err(cannot(&format!("{} is no name an env-style file can have", name.display())));
         }
-        let Some(replaced) = envfile::replace(&old, name.as_bytes(), &envfile::quote(text.as_bytes())) else {
+        let Some(replaced) = envfile::replace(&old, name.as_encoded_bytes(), &envfile::quote(text.as_bytes())) else {
             return Err(cannot("a quote in it that is never closed would take in the line"));
         };
         replace_file(&target, &replaced)?;
         // Where the files stand now: a file read after the written one that sets the name still wins.
         let files = &self.options.files;
         let rank = |file: Option<&Path>| {
-            file.and_then(|file| files.iter().position(|f| f == file || files::same_file(file, f)))
-                .unwrap_or(files.len()) // not one of the files: as if read last
+            file.and_then(|file| files.iter().position(|f| f == file || sys::same_file(file, f))).unwrap_or(files.len()) // not one of the files: as if read last
         };
         let current = self.files.get(&name);
         if current.is_none_or(|current| rank(current.file.as_deref()) <= rank(Some(&target))) {

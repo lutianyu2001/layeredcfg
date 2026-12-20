@@ -3,8 +3,6 @@
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, PoisonError, mpsc};
@@ -66,7 +64,7 @@ impl Clone for Cache {
 /// with its standard input closed and its output captured, the entry given as one argument (no shell), and killed when
 /// it has not ended within `timeout`.
 pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<String, Failure> {
-    if !valid_entry(entry.as_bytes()) {
+    if !valid_entry(entry.as_encoded_bytes()) {
         return Err(Failure::new(PassFailure::BadEntry, BAD_ENTRY));
     }
     let name = Path::new(program).display().to_string();
@@ -128,7 +126,7 @@ fn timed_out(name: &str, timeout: Duration) -> Failure {
 
 /// How the program ended: its exit status, or the signal that stopped it.
 fn ended(name: &str, status: ExitStatus) -> String {
-    match (status.code(), status.signal()) {
+    match (status.code(), crate::sys::signal(status)) {
         (Some(code), _) => format!("{name} exited with status {code}"),
         (None, Some(signal)) => format!("{name} was stopped by signal {signal}"),
         (None, None) => format!("{name} failed"),

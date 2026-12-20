@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # Per project: the systems the project supports.
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -44,10 +44,16 @@ jobs:
       # Per project: the Rust tests, as the project runs them by hand. With Python bindings, name
       # the packages and leave the bindings' crate out: built as an extension module, it links no
       # libpython, so its test binary does not link.
-      - run: cargo test --locked -p layeredcfg -p xtask
+      - run: cargo test --locked -p layeredcfg
+      # The security audit (xtask) runs on Linux and macOS.
+      - if: runner.os != 'Windows'
+        run: cargo test --locked -p xtask
+      # The lint job, on Linux, does not build Windows's own code.
+      - if: runner.os == 'Windows'
+        run: cargo clippy --locked -p layeredcfg -p layeredcfg-python --all-targets -- -D warnings
 
   # Per project: the tests again on musl, for code that calls into the C library (the password
-  # lookup of crates/layeredcfg/src/passwd.rs); the wheels are built for musllinux too.
+  # lookup of crates/layeredcfg/src/sys/unix/passwd.rs); the wheels are built for musllinux too.
   musl:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

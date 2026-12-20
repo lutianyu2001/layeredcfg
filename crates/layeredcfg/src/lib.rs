@@ -30,7 +30,7 @@
 mod config;
 mod files;
 mod pass;
-mod passwd;
+mod sys;
 
 // Not part of the API: public for the fuzz targets.
 #[doc(hidden)]
@@ -404,7 +404,7 @@ impl Environment {
     pub fn process() -> Self {
         Environment::new(|name| {
             // A name std::env would refuse is no variable.
-            let bytes = std::os::unix::ffi::OsStrExt::as_bytes(name);
+            let bytes = name.as_encoded_bytes();
             if bytes.is_empty() || bytes.contains(&b'=') || bytes.contains(&0) {
                 return None;
             }

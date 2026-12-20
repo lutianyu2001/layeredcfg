@@ -247,7 +247,8 @@ fn refused(task: &str, why: &str) -> Outcome {
 const READ_AS_DATA: [&str; 0] = [];
 
 // Per project: what only Kani compiles (`#[cfg(kani)]`), which no other task can find changed.
-const PROOFS: [&str; 1] = ["crates/layeredcfg/src/proofs.rs"];
+const PROOFS: [&str; 2] =
+    ["crates/layeredcfg/src/proofs.rs", "crates/layeredcfg/src/sys/unix/proofs.rs"];
 
 // Per project: a workspace member that some of the tasks reading code never build, with the
 // tasks that do: its files are no input of the others (its Cargo.toml still is).
@@ -650,7 +651,7 @@ mod tests {
         let code = only(&["geiger", "miri", "asan", "coverage", "kani", "fuzz"]);
         let rust = only(&["review", "geiger", "miri", "asan", "coverage", "kani", "fuzz"]);
         assert_eq!(reads("crates/layeredcfg/src/text.rs"), rust);
-        assert_eq!(reads("crates/layeredcfg/src/passwd.rs"), rust);
+        assert_eq!(reads("crates/layeredcfg/src/sys/unix/passwd.rs"), rust);
         // Where unsafe is only a word in the comments: still review's, which reads it as tokens.
         assert_eq!(reads("crates/layeredcfg/src/lib.rs"), rust);
         // The binding, which only geiger and coverage build, but its manifest.
@@ -666,6 +667,10 @@ mod tests {
         );
         assert_eq!(reads("pyproject.toml"), code);
         assert_eq!(reads("crates/layeredcfg/src/proofs.rs"), only(&["review", "geiger", "kani"]));
+        assert_eq!(
+            reads("crates/layeredcfg/src/sys/unix/proofs.rs"),
+            only(&["review", "geiger", "kani"])
+        );
     }
 
     #[test]

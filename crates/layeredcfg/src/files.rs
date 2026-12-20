@@ -1,15 +1,12 @@
 //! Reading and writing files, and paths.
 
 use std::collections::hash_map::RandomState;
-use std::ffi::OsString;
-use std::fs::{self, OpenOptions, Permissions};
+use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Write};
-use std::os::unix::ffi::OsStringExt;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt, fchown};
 use std::path::{Component, Path, PathBuf};
 
-use crate::{Environment, Error, ErrorKind, Result, passwd};
+use crate::{Environment, Error, ErrorKind, Result, sys};
 
 /// An error of the system as the C library says it ("No such file or directory"), without Rust's "(os error 2)".
 pub(crate) fn os_message(error: &io::Error) -> String {
@@ -47,7 +44,7 @@ fn spare_suffix() -> String {
 
 /// The file a path names, through symbolic links, also those whose target does not exist yet.
 fn link_target(given: &Path) -> PathBuf {
-    if let Ok(target) = fs::canonicalize(given) {
+    if let Ok(target) = sys::canonicalize(given) {
         return target;
     }
     let mut path = given.to_path_buf();
@@ -62,17 +59,16 @@ fn link_target(given: &Path) -> PathBuf {
 }
 
 /// Written beside the file and put in its place at once, so that a write that fails halfway leaves the old file whole.
-/// It is 0600 while it is written, and then takes the old file's permissions (read, write, execute: not set-user-ID,
-/// set-group-ID or sticky) and group; when the group cannot be kept, nobody of the group the file gets may read it.
+/// What it keeps of the old file's permissions is the system's to say (`sys::create_spare`, `sys::keep_permissions`).
 pub(crate) fn replace_file(given: &Path, text: &[u8]) -> Result<()> {
     let path = link_target(given);
     let old = fs::metadata(&path).ok();
-    // A name of its own, created 0600, so that writers at the same time do not write into one another's.
+    // A name of its own, so that writers at the same time do not write into one another's.
     let (spare, mut file) = loop {
         let mut name = path.as_os_str().to_owned();
         name.push(format!(".writing-{}", spare_suffix()));
         let spare = PathBuf::from(name);
-        match OpenOptions::new().write(true).create_new(true).mode(0o600).open(&spare) {
+        match sys::create_spare(&spare) {
             Ok(file) => break (spare, file),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => {
@@ -84,14 +80,10 @@ pub(crate) fn replace_file(given: &Path, text: &[u8]) -> Result<()> {
             }
         }
     };
-    let written = file.write_all(text).and_then(|()| file.sync_all()).and_then(|()| {
-        let Some(old) = old else { return Ok(()) };
-        let mut mode = old.permissions().mode() & 0o777;
-        if fs::metadata(&spare)?.gid() != old.gid() && fchown(&file, None, Some(old.gid())).is_err() {
-            mode &= !0o070;
-        }
-        file.set_permissions(Permissions::from_mode(mode))
-    });
+    let written = file
+        .write_all(text)
+        .and_then(|()| file.sync_all())
+        .and_then(|()| old.as_ref().map_or(Ok(()), |old| sys::keep_permissions(&file, old)));
     drop(file);
     if let Err(error) = written.and_then(|()| fs::rename(&spare, &path)) {
         let _ = fs::remove_file(&spare);
@@ -100,41 +92,19 @@ pub(crate) fn replace_file(given: &Path, text: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// `~` and `~user` at the start made the home directory, as Python's os.path.expanduser makes them: `~` from HOME in
-/// `environment`, else the user's entry in the password database. Unlike Python, an empty home expands nothing (Python
-/// makes `~/x` `/x`).
+/// `~` and `~user` at the start made the home directory, as Python's os.path.expanduser makes them (`sys::home`).
+/// Unlike Python, an empty home expands nothing (Python makes `~/x` `/x`).
 pub(crate) fn expand_user(text: &[u8], environment: &Environment) -> PathBuf {
-    let as_is = || PathBuf::from(OsString::from_vec(text.to_vec()));
+    let as_is = || PathBuf::from(sys::os_string(text.to_vec()));
     if text.first() != Some(&b'~') {
         return as_is();
     }
-    let slash = text.iter().position(|&c| c == b'/').unwrap_or(text.len());
-    let user = &text[1..slash];
-    let home = if user.is_empty() {
-        match environment.get("HOME".as_ref()) {
-            Some(home) => Some(home.into_vec()),
-            None => passwd::home(passwd::current()),
-        }
-    } else {
-        // A name that is not UTF-8 is no user's here, as Python's pwd module takes only text.
-        std::str::from_utf8(user).ok().and_then(|name| passwd::home_of_name(name.as_bytes()))
-    };
-    let Some(mut home) = home.filter(|home| !home.is_empty()) else {
+    let end = text.iter().position(|&c| sys::is_separator(c)).unwrap_or(text.len());
+    let Some(mut home) = sys::home(&text[1..end], environment).filter(|home| !home.is_empty()) else {
         return as_is();
     };
-    while home.len() > 1 && home.last() == Some(&b'/') {
-        home.pop();
-    }
-    home.extend_from_slice(&text[slash..]);
-    PathBuf::from(OsString::from_vec(home))
-}
-
-/// Whether two paths are the same file.
-pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
-    match (fs::metadata(a), fs::metadata(b)) {
-        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
-        _ => false,
-    }
+    home.extend_from_slice(&text[end..]);
+    PathBuf::from(sys::os_string(home))
 }
 
 /// `..` and `.` taken out of an absolute path as written, without looking at the file system.

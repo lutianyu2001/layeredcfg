@@ -90,9 +90,9 @@ to run them, and what each covers, is in [SECURITY.md](https://github.com/lutian
   `${NAME}` making a small file's values huge. What was found is fixed, or written down with what it leaves open, in
   SECURITY.md.
 - **`unsafe` code.** The binding has none (`#![forbid(unsafe_code)]`). The library has it in one module alone,
-  `src/passwd.rs`, which looks a home directory up in the password database for `~` and `~name` (the C library's
-  `getpwuid_r` and `getpwnam_r`, which Rust's standard library has no lookup by name for). Each block makes one call
-  or reads one pointer and says why that is sound. The call, the reading of what it filled in (under a stated
+  `src/sys/unix/passwd.rs`, which looks a home directory up in the password database for `~` and `~name` (the C
+  library's `getpwuid_r` and `getpwnam_r`, which Rust's standard library has no lookup by name for). Each block makes
+  one call or reads one pointer and says why that is sound. The call, the reading of what it filled in (under a stated
   contract) and the retries are apart: the retries are safe code, tested against every answer the C library can give
   and proved by Kani for every sequence of them; the reading is tested under Miri with entries made as the C library
   makes them; the real calls are tested against `getent` (Linux) and `dscl` (macOS) on glibc, musl and macOS, and run
@@ -170,8 +170,8 @@ is above the readers of text (the layers, `persist`).
 pip install layeredcfg
 ```
 
-The wheels are for Linux (x86_64 and aarch64, glibc and musl), one for every Python from 3.10. Elsewhere (macOS) pip
-builds the package from its source distribution, which needs Rust 1.88 or later.
+The wheels are for Linux (x86_64 and aarch64, glibc and musl), one for every Python from 3.10. Elsewhere (macOS,
+Windows) pip builds the package from its source distribution, which needs Rust 1.88 or later.
 
 ### From crates.io
 
@@ -426,7 +426,8 @@ other: the value is exactly as written, nothing is checked, masked, refused or r
 
 `disabled` (`Options::disabled` in Rust) names the layers a program has no use for: `user`, `file` and `env`
 (`Source::User`, `Source::File`, `Source::Env`). None of their values is read, and their mistakes are no problems. The
-environment is still read for what is not a setting: `HOME` for `~` in a path, and `${NAME}` in an env-style file.
+environment is still read for what is not a setting: `HOME` (`USERPROFILE` on Windows) for `~` in a path, and `${NAME}`
+in an env-style file.
 `persist`, which writes an env-style file, is refused while those are off. The defaults and the overrides cannot be
 turned off; a program that takes no overrides calls no `set`.
 
@@ -441,7 +442,7 @@ turned off; a program that takes no overrides calls no `set`.
 
 ## Compatibility
 
-POSIX only for now (Linux, macOS).
+Linux, macOS and Windows.
 
 Tested on:
 
@@ -451,6 +452,8 @@ Tested on:
   - [maturin](https://github.com/PyO3/maturin) 1.15.0
   - [PyO3](https://github.com/PyO3/pyo3) 0.30.1
   - [toml](https://crates.io/crates/toml) 1.1.8
+- Windows 10 22H2 (10.0.19045, x86_64): the Rust crate
+  - Rust 1.99.1 (x86_64-pc-windows-gnu)
 
 ## License
 

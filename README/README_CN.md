@@ -1,4 +1,5 @@
 # layeredcfg
+
 <p align="right">
     <a href="../README.md">English</a> | <strong>中文</strong>
 </p>
@@ -67,7 +68,7 @@ defaults (the TOML file)  <  the user's TOML files  <  env-style files  <  the e
 这是项目维护者自己对代码做的安全审计，不是第三方的审计：它说明查了什么、怎么查的，不保证没有问题。每项检查最近一次的结果和代码一起提交在 [`audit/`](../audit)，记着是在哪个提交上跑的；上面的徽章显示每项结果对 `main` 上现在的代码是否仍然有效。耗时开跑前就能知道的检查（评审记录、deny、vet、geiger、AddressSanitizer、覆盖率和模糊测试），以及只要几分钟的 Miri，在每次发版时由 GitHub 重跑；Kani 手动跑。怎么跑、每项覆盖什么，见 [SECURITY.md](../SECURITY.md)；依赖见 [SUPPLY_CHAIN.md](../SUPPLY_CHAIN.md)。
 
 - **按威胁模型审查。** 每一层里的文字，任何字节都算；密钥会不会出现在显示的值、错误信息和 Python 的异常里，从 pass 读的值也在内；对 pass 的引用（哪些文字算引用，pass 给出的值不会被当作引用再读一遍）；运行 pass 时的参数、输入，以及它一直不结束的情况；`persist` 写的文件同一台机器上的其他用户能不能碰到（权限、符号链接、写了一半的文件），几个进程同时写；`${NAME}` 能不能把一个小文件的值撑得很大。发现的问题都修了，没修的写明留下了什么风险，见 SECURITY.md。
-- **`unsafe` 代码。** 绑定层没有（`#![forbid(unsafe_code)]`）。库只在 `src/passwd.rs` 这一个模块里有：为 `~` 和 `~name` 在密码数据库里查家目录（C 库的 `getpwuid_r` 和 `getpwnam_r`，Rust 标准库没有按名字查的函数）。每个 unsafe 块只做一次调用或读一个指针，并写明为什么成立。调用、读取调用填好的结果（有写明的前提条件）和重试三部分分开：重试是安全代码，C 库可能给的每种回答都有测试，Kani 对任意回答序列都证明过；读取在 Miri 下用照 C 库的方式造出的结果测试；真实的调用在 glibc、musl 和 macOS 上和 `getent`（Linux）、`dscl`（macOS）对照，并在 AddressSanitizer 下跑。这个模块有两位评审读过，评审记录带着文件的哈希，文件一改就要重新评审（`cargo xtask review`）。依赖里的 `unsafe` 由 cargo geiger 计数，大部分在调用 Python C API 的 PyO3 里。
+- **`unsafe` 代码。** 绑定层没有（`#![forbid(unsafe_code)]`）。库只在 `src/sys/unix/passwd.rs` 这一个模块里有：为 `~` 和 `~name` 在密码数据库里查家目录（C 库的 `getpwuid_r` 和 `getpwnam_r`，Rust 标准库没有按名字查的函数）。每个 unsafe 块只做一次调用或读一个指针，并写明为什么成立。调用、读取调用填好的结果（有写明的前提条件）和重试三部分分开：重试是安全代码，C 库可能给的每种回答都有测试，Kani 对任意回答序列都证明过；读取在 Miri 下用照 C 库的方式造出的结果测试；真实的调用在 glibc、musl 和 macOS 上和 `getent`（Linux）、`dscl`（macOS）对照，并在 AddressSanitizer 下跑。这个模块有两位评审读过，评审记录带着文件的哈希，文件一改就要重新评审（`cargo xtask review`）。依赖里的 `unsafe` 由 cargo geiger 计数，大部分在调用 Python C API 的 PyO3 里。
 - **依赖。** 25 个 crate，只来自 crates.io，由 cargo deny 检查已知漏洞、无人维护或被撤回的 crate、许可证和来源。cargo vet 里，2 个有其他组织的审计记录（导入的），其余 23 个由维护者自己批准（certify），没有豁免。依赖没有本地化（vendor）：这是一个库，`Cargo.lock` 固定了每个版本和校验和。
 - **Miri。** Rust 库里不启动程序的 71 个测试（各层、persist、环境变量写法的文件、读文字的函数、对 pass 的引用）在 Miri 下跑过，没有未定义行为。运行程序（代替 pass 的程序或 shell）的 8 个测试 Miri 跑不了，不在其内；绑定层调用 Python 的 C API，也不在其内。
 - **模糊测试。** 三个 target，在工作站上每个跑一小时，发版时每个跑四小时：`envfile`（读出的语句按顺序落在原文以内，`persist` 写进去的值读回来不变）、`numbers`（整数和浮点数写出来再读回来不变，ASCII 以外的数字也算，`strip` 幂等，列表的每项不含逗号、首尾没有空白）、`config`（读默认值，以及对每个配置项 `get`、`shown`、`references`、`path`、`set` 都不 panic，引用 pass 的值也在内，它们都被打码，也从不让 pass 运行；读出的引用按原样写回去就是读之前的文字，转义也算在内）。
@@ -111,7 +112,7 @@ defaults (the TOML file)  <  the user's TOML files  <  env-style files  <  the e
 pip install layeredcfg
 ```
 
-wheel 只有 Linux 的（x86_64 和 aarch64，glibc 和 musl），每个平台一个，适用于 Python 3.10 及以后的所有版本。其他系统（macOS）上 pip 会从源码包构建，需要 Rust 1.88 或更新。
+wheel 只有 Linux 的（x86_64 和 aarch64，glibc 和 musl），每个平台一个，适用于 Python 3.10 及以后的所有版本。其他系统（macOS、Windows）上 pip 会从源码包构建，需要 Rust 1.88 或更新。
 
 ### 从 crates.io 安装
 
@@ -283,7 +284,7 @@ token = "ref+pass://app/ntfy-token"
 
 ## 关掉某一层
 
-`disabled`（Rust 里是 `Options::disabled`）列出程序用不到的层：`user`、`file`、`env`（`Source::User`、`Source::File`、`Source::Env`）。关掉的层一个值都不读，它们里面写错的值也不算问题。不是配置项的东西照样读环境变量：路径里的 `~` 用 `HOME`，环境变量写法的文件里的 `${NAME}` 也照样展开。`persist` 写的是环境变量写法的文件，这一层关掉时它报错。默认值和覆盖这两层不能关；不要覆盖的程序不调用 `set` 就行。
+`disabled`（Rust 里是 `Options::disabled`）列出程序用不到的层：`user`、`file`、`env`（`Source::User`、`Source::File`、`Source::Env`）。关掉的层一个值都不读，它们里面写错的值也不算问题。不是配置项的东西照样读环境变量：路径里的 `~` 用 `HOME`（Windows 上是 `USERPROFILE`），环境变量写法的文件里的 `${NAME}` 也照样展开。`persist` 写的是环境变量写法的文件，这一层关掉时它报错。默认值和覆盖这两层不能关；不要覆盖的程序不调用 `set` 就行。
 
 ## 测试
 
@@ -296,7 +297,7 @@ token = "ref+pass://app/ntfy-token"
 
 ## 兼容性
 
-目前只支持 POSIX（Linux、macOS）。
+兼容 Linux、macOS 和 Windows。
 
 测试环境：
 
@@ -306,6 +307,8 @@ token = "ref+pass://app/ntfy-token"
   - [maturin](https://github.com/PyO3/maturin) 1.15.0
   - [PyO3](https://github.com/PyO3/pyo3) 0.30.1
   - [toml](https://crates.io/crates/toml) 1.1.8
+- Windows 10 22H2（10.0.19045，x86_64）：Rust crate
+  - Rust 1.99.1（x86_64-pc-windows-gnu）
 
 ## 许可证
 

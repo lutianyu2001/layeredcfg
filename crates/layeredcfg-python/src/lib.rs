@@ -3,8 +3,6 @@
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -14,8 +12,11 @@ use layeredcfg::{Environment, ErrorKind, Options, Raw, Source, Value};
 use pyo3::exceptions::{PyException, PyValueError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyBool, PyBytes, PyDict, PyFloat, PyInt, PyList, PyString};
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString};
 use pyo3::{IntoPyObjectExt, create_exception};
+
+mod sys;
+use sys::{from_python, to_python};
 
 // A failure comes out as _core.Error(kind, key, raw, expected, message, entry, fragment, pass_failure, reason),
 // which the Python layer turns into its own exceptions with their messages.
@@ -34,23 +35,8 @@ fn kind_name(kind: ErrorKind) -> &'static str {
     }
 }
 
-// Text to Python and back as os.environ has it: bytes that are not UTF-8 become surrogates and back (surrogateescape),
-// so that such a value is reported as an invalid value instead of failing to convert.
-
-fn to_python<'py>(py: Python<'py>, text: &[u8]) -> PyResult<Bound<'py, PyAny>> {
-    PyBytes::new(py, text).call_method1("decode", ("utf-8", "surrogateescape"))
-}
-
-fn from_python(text: &Bound<'_, PyAny>) -> PyResult<OsString> {
-    if text.is_instance_of::<PyBytes>() {
-        return Ok(OsString::from_vec(text.extract()?)); // a path as bytes
-    }
-    let bytes = text.call_method1("encode", ("utf-8", "surrogateescape"))?;
-    Ok(OsString::from_vec(bytes.extract()?))
-}
-
 fn path_to_python<'py>(py: Python<'py>, path: &Path) -> PyResult<Bound<'py, PyAny>> {
-    py.import("pathlib")?.getattr("Path")?.call1((to_python(py, path.as_os_str().as_bytes())?,))
+    py.import("pathlib")?.getattr("Path")?.call1((to_python(py, path.as_os_str())?,))
 }
 
 /// A path argument; "" is none.
@@ -74,7 +60,7 @@ fn raw_to_python<'py>(py: Python<'py>, raw: &Raw) -> PyResult<Bound<'py, PyAny>>
         Raw::Bool(b) => b.into_bound_py_any(py),
         Raw::Int(i) => i.into_bound_py_any(py),
         Raw::Float(d) => d.into_bound_py_any(py),
-        Raw::Text(text) => to_python(py, text.as_bytes()),
+        Raw::Text(text) => to_python(py, text.as_ref()),
         Raw::List(items) => items.into_bound_py_any(py),
     }
 }
@@ -103,7 +89,7 @@ fn error_to_python(py: Python<'_>, error: &layeredcfg::Error) -> PyErr {
         None => py.None(),
     };
     let expected = error.expected().map(layeredcfg::Type::name);
-    let entry = match error.entry().map(|entry| to_python(py, entry.as_bytes())).transpose() {
+    let entry = match error.entry().map(|entry| to_python(py, entry)).transpose() {
         Ok(entry) => entry.map(Bound::unbind),
         Err(failure) => return failure,
     };
@@ -127,7 +113,7 @@ type Failure = Arc<Mutex<Option<PyErr>>>;
 fn python_environment(get: Py<PyAny>, failure: Failure) -> Environment {
     Environment::new(move |name| {
         Python::attach(|py| {
-            let value = to_python(py, name.as_bytes()).and_then(|name| get.bind(py).call1((name,)));
+            let value = to_python(py, name).and_then(|name| get.bind(py).call1((name,)));
             match value.and_then(|value| if value.is_none() { Ok(None) } else { from_python(&value).map(Some) }) {
                 Ok(value) => value,
                 Err(raised) => {
@@ -289,7 +275,7 @@ impl Config {
                 problem.source.name(),
                 problem.variable,
                 file,
-                to_python(py, problem.text.as_bytes())?,
+                to_python(py, problem.text.as_ref())?,
                 problem.expected.name(),
                 problem.kind.name(),
                 problem.failure.map(layeredcfg::PassFailure::name),
@@ -324,7 +310,7 @@ impl Config {
     fn overrides<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let out = PyList::empty(py);
         for (key, text) in self.core.overrides() {
-            out.append((key, to_python(py, text.as_bytes())?))?;
+            out.append((key, to_python(py, text.as_ref())?))?;
         }
         Ok(out)
     }
@@ -340,7 +326,7 @@ impl Config {
     fn file_values<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let out = PyDict::new(py);
         for (name, text) in self.core.file_values() {
-            out.set_item(to_python(py, name.as_bytes())?, to_python(py, text.as_bytes())?)?;
+            out.set_item(to_python(py, name.as_ref())?, to_python(py, text.as_ref())?)?;
         }
         Ok(out)
     }
@@ -387,7 +373,7 @@ impl Config {
 #[pyfunction]
 fn to_text<'py>(py: Python<'py>, value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
     match raw_from_python(value)? {
-        Raw::Text(text) => to_python(py, text.as_bytes()),
+        Raw::Text(text) => to_python(py, text.as_ref()),
         Raw::Bool(b) => Value::Bool(b).to_string().into_bound_py_any(py),
         Raw::Int(i) => Value::Int(i).to_string().into_bound_py_any(py),
         Raw::Float(d) => Value::Float(d).to_string().into_bound_py_any(py),
