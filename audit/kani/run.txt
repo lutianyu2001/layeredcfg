@@ -1,6 +1,6 @@
 result: succeeded
-started: 2026-11-10 09:45 UTC
-seconds: 4307
-commit: 6a3cbee0a9ac8e8091f2784152885d36571e5df3
+started: 2026-12-20 16:10 UTC
+seconds: 3754
+commit: c70778be379c6da583a5861c1c143d23ea31c596
 args: 
 tools: kani-verifier 0.68.0
