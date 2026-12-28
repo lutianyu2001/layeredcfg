@@ -19,10 +19,10 @@ pub(crate) fn os_message(error: &io::Error) -> String {
 
 pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>> {
     if !path.is_file() {
-        return Err(Error::new(ErrorKind::Io, "", format!("cannot read {}: not a file", path.display())));
+        return Err(Error::new(ErrorKind::Io, "", format!("cannot read `{}`: not a file", path.display())));
     }
     fs::read(path).map_err(|error| {
-        Error::new(ErrorKind::Io, "", format!("cannot read {}: {}", path.display(), os_message(&error)))
+        Error::new(ErrorKind::Io, "", format!("cannot read `{}`: {}", path.display(), os_message(&error)))
     })
 }
 
@@ -75,7 +75,7 @@ pub(crate) fn replace_file(given: &Path, text: &[u8]) -> Result<()> {
                 return Err(Error::new(
                     ErrorKind::Io,
                     "",
-                    format!("cannot write beside {}: {}", path.display(), os_message(&error)),
+                    format!("cannot write beside `{}`: {}", path.display(), os_message(&error)),
                 ));
             }
         }
@@ -87,7 +87,11 @@ pub(crate) fn replace_file(given: &Path, text: &[u8]) -> Result<()> {
     drop(file);
     if let Err(error) = written.and_then(|()| fs::rename(&spare, &path)) {
         let _ = fs::remove_file(&spare);
-        return Err(Error::new(ErrorKind::Io, "", format!("cannot write {}: {}", path.display(), os_message(&error))));
+        return Err(Error::new(
+            ErrorKind::Io,
+            "",
+            format!("cannot write `{}`: {}", path.display(), os_message(&error)),
+        ));
     }
     Ok(())
 }

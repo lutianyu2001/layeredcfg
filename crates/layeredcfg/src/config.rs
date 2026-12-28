@@ -29,8 +29,8 @@ fn quoted(text: &str) -> String {
 /// The error of a value that refers to pass and cannot be read from it, naming the entry when there is one.
 fn pass_error(key: &str, target: Option<(&str, Option<&str>)>, kind: PassFailure, reason: String) -> Error {
     let message = match target {
-        Some((entry, _)) => format!("cannot read {key} from the pass entry {}: {reason}", quoted(entry)),
-        None => format!("cannot read {key} from pass: {reason}"),
+        Some((entry, _)) => format!("cannot read `{key}` from the pass entry {}: {reason}", quoted(entry)),
+        None => format!("cannot read `{key}` from pass: {reason}"),
     };
     let detail = Detail {
         entry: target.map(|(entry, _)| entry.into()),
@@ -50,7 +50,7 @@ fn pass_error(key: &str, target: Option<(&str, Option<&str>)>, kind: PassFailure
 /// field.
 fn checked_references<'a>(key: &str, text: &'a str) -> Result<Vec<(&'a str, Target<'a>)>> {
     let references = reference::references(text).map_err(|_| {
-        let reason = format!("a {} in it is never closed by }}", reference::OPEN);
+        let reason = format!("a `{}` in it is never closed by `}}`", reference::OPEN);
         pass_error(key, None, PassFailure::Unclosed, reason)
     })?;
     references
@@ -59,7 +59,7 @@ fn checked_references<'a>(key: &str, text: &'a str) -> Result<Vec<(&'a str, Targ
             let target = reference::target(written).map_err(|_| {
                 let (entry, fragment) = written.rsplit_once('#').unwrap_or((written, ""));
                 let reason = format!(
-                    "#{fragment} is no line number or field (it is empty, 0, a number beginning with 0, or too large)"
+                    "`#{fragment}` is no line number or field (it is empty, 0, a number beginning with 0, or too large)"
                 );
                 pass_error(key, Some((entry, Some(fragment))), PassFailure::BadFragment, reason)
             })?;
@@ -200,7 +200,7 @@ fn flatten(
         let key = format!("{prefix}{}", name.get_ref());
         let bad = |what: &str| {
             let (line, column) = position(source, node.span().start);
-            Error::new(ErrorKind::BadDefaults, key.clone(), format!("{origin}:{line}:{column}: {key} {what}"))
+            Error::new(ErrorKind::BadDefaults, key.clone(), format!("{origin}:{line}:{column}: `{key}` {what}"))
         };
         let (ty, fallback) = match node.get_ref() {
             DeValue::Table(inner) => {
@@ -221,7 +221,7 @@ fn flatten(
                 if pass_references && !matches!(reference::references(s), Ok(entries) if entries.is_empty()) =>
             {
                 return Err(bad(&format!(
-                    "refers to pass ({} or {}), which only the layers above the defaults may",
+                    "refers to pass (`{}` or `{}`), which only the layers above the defaults may",
                     reference::WHOLE,
                     reference::OPEN
                 )));
@@ -394,7 +394,9 @@ impl Config {
     }
 
     fn setting(&self, key: &str) -> Result<&Setting> {
-        self.settings.get(key).ok_or_else(|| Error::new(ErrorKind::UnknownKey, key, format!("unknown setting: {key}")))
+        self.settings
+            .get(key)
+            .ok_or_else(|| Error::new(ErrorKind::UnknownKey, key, format!("unknown setting: `{key}`")))
     }
 
     fn override_of(&self, key: &str) -> Option<&Raw> {
@@ -429,7 +431,7 @@ impl Config {
         convert_to(setting.ty, raw).ok_or_else(|| {
             // A secret's value is kept out of the message, which is apt to be logged.
             let message = format!(
-                "invalid value for {key}: {} (expected {})",
+                "invalid value for `{key}`: {} (expected {})",
                 if self.options.secret.contains(key) { "***".to_owned() } else { shown_in_message(raw) },
                 setting.ty.name()
             );
@@ -665,18 +667,18 @@ impl Config {
         let variable = self.variable(key);
         let mut places = Vec::new();
         if self.is_on(Source::User) && !self.options.user_files.is_empty() {
-            places.push(format!("{key} in a TOML file of settings"));
+            places.push(format!("`{key}` in a TOML file of settings"));
         }
         match (self.is_on(Source::File), self.is_on(Source::Env)) {
-            (true, true) => places.push(format!("{variable} in a file or the environment")),
-            (true, false) => places.push(format!("{variable} in a file")),
-            (false, true) => places.push(format!("{variable} in the environment")),
+            (true, true) => places.push(format!("`{variable}` in a file or the environment")),
+            (true, false) => places.push(format!("`{variable}` in a file")),
+            (false, true) => places.push(format!("`{variable}` in the environment")),
             (false, false) => {}
         }
         if places.is_empty() {
-            format!("{key} cannot be overridden")
+            format!("`{key}` cannot be overridden")
         } else {
-            format!("{key} cannot be overridden: set {}", places.join(" or "))
+            format!("`{key}` cannot be overridden: set {}", places.join(" or "))
         }
     }
 
@@ -828,28 +830,32 @@ impl Config {
                         continue;
                     }
                     DeValue::Table(_) if self.settings.contains_key(&key) => {
-                        return Err(bad_key(format!("{key} is a setting, not a table of settings")));
+                        return Err(bad_key(format!("`{key}` is a setting, not a table of settings")));
                     }
-                    DeValue::Table(_) => return Err(bad_key(format!("unknown table of settings: {key}"))),
+                    DeValue::Table(_) => return Err(bad_key(format!("unknown table of settings: `{key}`"))),
                     _ if self.sections.contains(&key) => {
-                        return Err(bad_key(format!("{key} is a table of settings, not a setting")));
+                        return Err(bad_key(format!("`{key}` is a table of settings, not a setting")));
                     }
                     DeValue::Boolean(b) => Raw::Bool(*b),
-                    DeValue::Integer(i) => Raw::Int(toml_int(i).ok_or_else(|| bad(format!("{key} {INT_PAST_RANGE}")))?),
+                    DeValue::Integer(i) => {
+                        Raw::Int(toml_int(i).ok_or_else(|| bad(format!("`{key}` {INT_PAST_RANGE}")))?)
+                    }
                     DeValue::Float(f) => {
-                        Raw::Float(toml_float(f).ok_or_else(|| bad(format!("{key} {FLOAT_PAST_RANGE}")))?)
+                        Raw::Float(toml_float(f).ok_or_else(|| bad(format!("`{key}` {FLOAT_PAST_RANGE}")))?)
                     }
                     DeValue::String(text) => Raw::Text(OsString::from(text.as_ref())),
                     DeValue::Array(array) => {
                         let items = array.iter().map(|item| item.get_ref().as_str().map(str::to_owned)).collect();
                         match items {
                             Some(items) => Raw::List(items),
-                            None => return Err(bad(format!("{key} is a list of something else than text"))),
+                            None => return Err(bad(format!("`{key}` is a list of something else than text"))),
                         }
                     }
-                    DeValue::Datetime(_) => return Err(bad(format!("{key} is a date or a time, which no setting is"))),
+                    DeValue::Datetime(_) => {
+                        return Err(bad(format!("`{key}` is a date or a time, which no setting is")));
+                    }
                 };
-                let setting = self.settings.get(&key).ok_or_else(|| bad_key(format!("unknown setting: {key}")))?;
+                let setting = self.settings.get(&key).ok_or_else(|| bad_key(format!("unknown setting: `{key}`")))?;
                 let value = self
                     .convert(&key, setting, &raw)
                     .and_then(|value| {
@@ -909,14 +915,14 @@ impl Config {
             return Err(Error::new(
                 ErrorKind::Io,
                 key,
-                format!("cannot write {key}: the env-style files are turned off"),
+                format!("cannot write `{key}`: the env-style files are turned off"),
             ));
         }
         if !self.options.persisted.contains(key) {
             return Err(Error::new(
                 ErrorKind::NotPersisted,
                 key,
-                format!("{key} is not one of the settings to persist"),
+                format!("`{key}` is not one of the settings to persist"),
             ));
         }
         let typed = self.convert(key, setting, &raw.into())?;
@@ -927,25 +933,26 @@ impl Config {
             .map(Path::to_path_buf)
             .or_else(|| self.write_target())
             .filter(|target| !target.as_os_str().is_empty())
-            .ok_or_else(|| Error::new(ErrorKind::Io, key, format!("no file to write {key} into")))?;
+            .ok_or_else(|| Error::new(ErrorKind::Io, key, format!("no file to write `{key}` into")))?;
         // Absent is new; one that cannot be looked at (a link the system will not follow, say) is not written.
         let old = match fs::metadata(&target) {
             Ok(_) => read_file(&target)?,
             Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
             Err(error) => {
                 let why = files::os_message(&error);
-                return Err(Error::new(ErrorKind::Io, key, format!("cannot read {}: {why}", target.display())));
+                return Err(Error::new(ErrorKind::Io, key, format!("cannot read `{}`: {why}", target.display())));
             }
         };
         let name = OsString::from(self.variable(key));
         let text = typed.to_string();
-        let cannot =
-            |why: &str| Error::new(ErrorKind::Io, key, format!("cannot write {key} into {}: {why}", target.display()));
+        let cannot = |why: &str| {
+            Error::new(ErrorKind::Io, key, format!("cannot write `{key}` into `{}`: {why}", target.display()))
+        };
         if !envfile::parse(&[name.as_encoded_bytes(), b"=x"].concat(), &|_| None)
             .iter()
             .any(|a| a.name == name.as_encoded_bytes())
         {
-            return Err(cannot(&format!("{} is no name an env-style file can have", name.display())));
+            return Err(cannot(&format!("`{}` is no name an env-style file can have", name.display())));
         }
         let Some(replaced) = envfile::replace(&old, name.as_encoded_bytes(), &envfile::quote(text.as_bytes())) else {
             return Err(cannot("a quote in it that is never closed would take in the line"));

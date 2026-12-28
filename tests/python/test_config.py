@@ -61,8 +61,8 @@ def test_unknown_settings_are_errors_of_the_kinds_python_code_expects(defaults):
     config = make(defaults)
     with pytest.raises(UnknownKey) as raised:
         config.get("no.such")
-    assert isinstance(raised.value, KeyError) and str(raised.value) == "unknown setting: no.such"
-    with pytest.raises(AttributeError, match="unknown setting: server.nope"):
+    assert isinstance(raised.value, KeyError) and str(raised.value) == "unknown setting: `no.such`"
+    with pytest.raises(AttributeError, match="unknown setting: `server.nope`"):
         config.server.nope
     with pytest.raises(AttributeError):
         config.nope
@@ -95,10 +95,10 @@ def test_a_value_that_does_not_convert_is_an_error_with_what_and_where(defaults)
         config.set("server.port", "84x0")
     error = raised.value
     assert isinstance(error, ValueError) and (error.key, error.raw, error.expected) == ("server.port", "84x0", "int")
-    assert str(error) == "invalid value for server.port: '84x0' (expected int)"
+    assert str(error) == "invalid value for `server.port`: '84x0' (expected int)"
     with pytest.raises(ValueError):
         config.set("notify.enabled", "ture")
-    with pytest.raises(FileOnlyKey, match="log.max_mib cannot be set on the command line: set APP_LOG_MAX_MIB in"):
+    with pytest.raises(FileOnlyKey, match="`log.max_mib` cannot be set on the command line: set `APP_LOG_MAX_MIB` in"):
         config.set("log.max_mib", "1")
     # Values of Python types are converted as Python converts them.
     config.set("server.port", 2.7)
@@ -124,10 +124,10 @@ def test_problems_say_what_is_wrong_and_where_it_is_written(defaults, tmp_path):
     file.write_text("APP_NOTIFY_ENABLED=maybe\n")
     config = make(defaults, files=[file], environ={"APP_SERVER_PORT": "84x0"})
     assert config.problems() == {
-        "server.port": "invalid value for server.port: '84x0' (expected int), written in the environment variable "
-                       "APP_SERVER_PORT",
-        "notify.enabled": "invalid value for notify.enabled: 'maybe' (expected bool), written in APP_NOTIFY_ENABLED of "
-                          ".env.local",
+        "server.port": "invalid value for `server.port`: '84x0' (expected int), written in the environment variable "
+                       "`APP_SERVER_PORT`",
+        "notify.enabled": "invalid value for `notify.enabled`: 'maybe' (expected bool), written in `APP_NOTIFY_ENABLED` of "
+                          "`.env.local`",
     }
 
 
@@ -142,7 +142,7 @@ def test_values_given_by_hand_are_said_to_be_in_the_write_file_and_nothing_is_re
     assert core.path("log.dir") == Path("data/logs")  # no root: still relative
     config = Config(defaults, write_file=tmp_path / "w.env", environ={})
     config.set_file_values({"SERVER_PORT": "y"})
-    assert config.problems()["server.port"].endswith("written in SERVER_PORT of w.env")
+    assert config.problems()["server.port"].endswith("written in `SERVER_PORT` of `w.env`")
 
 
 def test_messages_can_be_given_in_a_program_s_own_words(defaults, tmp_path):
@@ -175,16 +175,16 @@ def test_secrets_are_shown_masked_and_paths_expanded(defaults):
 def test_a_secret_value_is_kept_out_of_the_messages(defaults):
     config = make(defaults, secret={"server.port"}, environ={"APP_SERVER_PORT": "84x0"})
     assert config.problems() == {
-        "server.port": "invalid value for server.port: *** (expected int), written in the environment variable "
-                       "APP_SERVER_PORT",
+        "server.port": "invalid value for `server.port`: *** (expected int), written in the environment variable "
+                       "`APP_SERVER_PORT`",
     }
     with pytest.raises(InvalidValue) as raised:
         config.server.port
-    assert str(raised.value) == "invalid value for server.port: *** (expected int)" and raised.value.raw == "84x0"
+    assert str(raised.value) == "invalid value for `server.port`: *** (expected int)" and raised.value.raw == "84x0"
     # Nor is the core's error, which has it, kept as the context.
     assert raised.value.__context__ is None and raised.value.__cause__ is None
     # Converted in Python too.
-    with pytest.raises(InvalidValue, match=r"^invalid value for server.port: \*\*\* \(expected int\)$") as raised:
+    with pytest.raises(InvalidValue, match=r"^invalid value for `server.port`: \*\*\* \(expected int\)$") as raised:
         config.set("server.port", object())
     assert raised.value.__context__ is None
     # A message of one's own is given `***` as text.
@@ -335,7 +335,7 @@ def test_a_snapshot_keeps_which_file_each_value_came_from(defaults, tmp_path):
     saved = config.snapshot()
     config.set_file_values({})
     config.restore(saved)
-    assert config.problems()["server.port"].endswith("of a.env")
+    assert config.problems()["server.port"].endswith("of `a.env`")
 
 
 def test_the_user_files_lie_between_the_defaults_and_the_env_style_files(defaults, tmp_path):
@@ -360,7 +360,7 @@ def test_a_user_file_with_a_mistake_is_a_bad_user_file(defaults, tmp_path):
     mine.write_text("[server]\nprot = 1\n")
     with pytest.raises(layeredcfg.BadUserFile) as raised:
         make(defaults, user_files=[mine])
-    assert str(raised.value) == f"{mine}:2:1: unknown setting: server.prot"
+    assert str(raised.value) == f"{mine}:2:1: unknown setting: `server.prot`"
     assert raised.value.key == "server.prot" and isinstance(raised.value, ValueError)
     mine.write_text('[notify]\ntopic = ["hunter2"]\n')
     with pytest.raises(layeredcfg.BadUserFile) as raised:
@@ -380,7 +380,7 @@ def test_layers_can_be_turned_off_and_the_environment_still_gives_the_home(defau
     assert config.file_values() == {}
     config = make(defaults, user_files=[mine], environ=environ, disabled={"user"})
     assert config.server.port == 9003 and config.user_values() == {}
-    with pytest.raises(ValueError, match="no such layer: environment"):
+    with pytest.raises(ValueError, match="no such layer: `environment`"):
         make(defaults, disabled={"environment"})
     with pytest.raises(layeredcfg.ConfigError, match="cannot be turned off"):
         make(defaults, disabled={"default"})

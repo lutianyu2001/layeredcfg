@@ -47,14 +47,14 @@ __all__ = [
 # (that, in words, with what pass wrote to its standard error). The raw value of a secret setting is given as the text
 # `***` (whose repr is `***` too); a value read from pass is never given.
 MESSAGES: dict[str, str | Callable[..., str]] = {
-    "unknown_key": "unknown setting: {key}",
-    "invalid_value": "invalid value for {key}: {raw!r} (expected {expected})",
-    "file_only": "{key} cannot be set on the command line: set {variable} in {file} or in the environment",
-    "not_persisted": "{key} cannot be changed here (these can: {allowed})",
-    "pass_error": "cannot read {key} from the pass entry {entry!r}: {reason}",
-    "pass_unclosed": "cannot read {key} from pass: {reason}",
-    "problem_env": "{error}, written in the environment variable {variable}",
-    "problem_file": "{error}, written in {variable} of {file}",
+    "unknown_key": "unknown setting: `{key}`",
+    "invalid_value": "invalid value for `{key}`: {raw!r} (expected {expected})",
+    "file_only": "`{key}` cannot be set on the command line: set `{variable}` in `{file}` or in the environment",
+    "not_persisted": "`{key}` cannot be changed here (these can: {allowed})",
+    "pass_error": "cannot read `{key}` from the pass entry {entry!r}: {reason}",
+    "pass_unclosed": "cannot read `{key}` from pass: {reason}",
+    "problem_env": "{error}, written in the environment variable `{variable}`",
+    "problem_file": "{error}, written in `{variable}` of `{file}`",
 }
 
 class _Masked(str):

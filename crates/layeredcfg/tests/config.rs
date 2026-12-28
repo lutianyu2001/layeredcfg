@@ -161,14 +161,14 @@ fn a_secret_value_is_kept_out_of_the_message_of_its_error() {
     let options = Options { secret: ["pin".to_owned()].into(), ..plain(&environment) };
     let mut config = parse("pin = 0\nport = 0\n", options);
     let error = config.set("pin", "12x4").unwrap_err();
-    assert_eq!(error.message(), "invalid value for pin: *** (expected int)");
+    assert_eq!(error.message(), "invalid value for `pin`: *** (expected int)");
     assert_eq!(error.raw(), Some(&Raw::from("12x4")));
     assert!(!format!("{error:?}").contains("12x4"), "{error:?}");
     environment.set("PIN", "56y7");
-    assert_eq!(config.get("pin").unwrap_err().message(), "invalid value for pin: *** (expected int)");
+    assert_eq!(config.get("pin").unwrap_err().message(), "invalid value for `pin`: *** (expected int)");
     // Any other setting's value is in it, quoted.
     let error = config.set("port", r#"8"4\2"#).unwrap_err();
-    assert_eq!(error.message(), r#"invalid value for port: "8\"4\\2" (expected int)"#);
+    assert_eq!(error.message(), r#"invalid value for `port`: "8\"4\\2" (expected int)"#);
 }
 
 #[test]
@@ -372,7 +372,7 @@ fn persist_refuses_a_name_no_env_style_file_can_have() {
     let mut config = parse("\"a b\" = \"x\"\n", options);
     let error = config.persist("a b", "y", None).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Io);
-    assert!(error.message().contains("A B is no name an env-style file can have"), "{}", error.message());
+    assert!(error.message().contains("`A B` is no name an env-style file can have"), "{}", error.message());
     assert_eq!(Scratch::read(&file), "");
 }
 
@@ -436,7 +436,7 @@ fn a_user_file_with_a_mistake_is_refused_with_where_the_mistake_is() {
     let error = refused("[server]\nport = 9000\nprot = 1\n");
     assert_eq!(
         error.message(),
-        format!("{}:3:1: unknown setting: server.prot", scratch.dir.join("user.toml").display())
+        format!("{}:3:1: unknown setting: `server.prot`", scratch.dir.join("user.toml").display())
     );
     assert_eq!(error.key(), "server.prot");
     refused("[servers]\nport = 1\n");
@@ -449,7 +449,7 @@ fn a_user_file_with_a_mistake_is_refused_with_where_the_mistake_is() {
     assert_eq!(
         error.message(),
         format!(
-            "{}:2:8: invalid value for server.port: \"84x0\" (expected int)",
+            "{}:2:8: invalid value for `server.port`: \"84x0\" (expected int)",
             scratch.dir.join("user.toml").display()
         )
     );
@@ -485,7 +485,7 @@ fn a_secret_in_a_user_file_is_kept_out_of_the_message() {
     let file = scratch.write("user.toml", "[notify]\nport = \"hunter2\"\n");
     let options = Options { secret: ["notify.port".to_owned()].into(), user_files: vec![file], ..plain(&environment) };
     let error = Config::parse(defaults, options, "defaults").unwrap_err();
-    assert!(error.message().ends_with("invalid value for notify.port: *** (expected int)"), "{}", error.message());
+    assert!(error.message().ends_with("invalid value for `notify.port`: *** (expected int)"), "{}", error.message());
 }
 
 #[test]
@@ -534,12 +534,15 @@ fn a_layer_turned_off_is_not_read_while_the_environment_still_gives_the_home_and
     // Where a setting `that` cannot be overridden may be set, as the layers that are on have it.
     let mut only_defaults = only_defaults;
     let message = |config: &mut Config| config.set("log.max_mib", "1").unwrap_err().message().to_owned();
-    assert_eq!(message(&mut only_defaults), "log.max_mib cannot be overridden");
-    assert_eq!(message(&mut no_files), "log.max_mib cannot be overridden: set log.max_mib in a TOML file of settings");
+    assert_eq!(message(&mut only_defaults), "`log.max_mib` cannot be overridden");
+    assert_eq!(
+        message(&mut no_files),
+        "`log.max_mib` cannot be overridden: set `log.max_mib` in a TOML file of settings"
+    );
     let mut all = all;
     assert_eq!(
         message(&mut all),
-        "log.max_mib cannot be overridden: set log.max_mib in a TOML file of settings or APP_LOG_MAX_MIB in a file or \
+        "`log.max_mib` cannot be overridden: set `log.max_mib` in a TOML file of settings or `APP_LOG_MAX_MIB` in a file or \
          the environment"
     );
     // The defaults and the overrides are always on.

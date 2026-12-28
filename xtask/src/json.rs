@@ -108,7 +108,7 @@ impl Reader<'_> {
                 self.rest = rest.chars();
                 Ok(value)
             }
-            None => Err(format!("not {word}")),
+            None => Err(format!("not `{word}`")),
         }
     }
 
@@ -135,7 +135,7 @@ impl Reader<'_> {
                 return Ok(Value::Array(items));
             }
             if !self.take(',') {
-                return Err("expected , or ] in an array".to_owned());
+                return Err("expected `,` or `]` in an array".to_owned());
             }
         }
     }
@@ -156,7 +156,7 @@ impl Reader<'_> {
             let key = self.string()?;
             self.space();
             if !self.take(':') {
-                return Err(format!("expected : after the key {key:?}"));
+                return Err(format!("expected `:` after the key {key:?}"));
             }
             let value = self.value(depth)?;
             if entries.contains_key(&key) {
@@ -168,7 +168,7 @@ impl Reader<'_> {
                 return Ok(Value::Object(entries));
             }
             if !self.take(',') {
-                return Err("expected , or } in an object".to_owned());
+                return Err("expected `,` or `}` in an object".to_owned());
             }
         }
     }
@@ -240,7 +240,7 @@ impl Reader<'_> {
         let mut code = 0;
         for _ in 0..4 {
             let digit = self.rest.next().and_then(|c| c.to_digit(16));
-            let digit = digit.ok_or("\\u without four hexadecimal digits")?;
+            let digit = digit.ok_or("`\\u` without four hexadecimal digits")?;
             code = code * 16 + digit;
         }
         Ok(code)

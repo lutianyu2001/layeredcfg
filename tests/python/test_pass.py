@@ -109,10 +109,10 @@ def test_a_reference_written_wrongly_is_an_error_and_a_problem_found_without_run
     environ = {"APP_NOTIFY_TOKEN": "x{ref+pass://app/token", "APP_SERVER_HOST": "ref+pass://-x"}
     config = Config(defaults, prefix="APP_", environ=environ, pass_program=tmp_path / "nonexistent")
     assert config.problems() == {
-        "server.host": "cannot read server.host from the pass entry '-x': no entry has such a name (empty, beginning "
-        "with '-', or with a NUL or a line break), written in the environment variable APP_SERVER_HOST",
-        "notify.token": "cannot read notify.token from pass: a {ref+pass:// in it is never closed by }, written in the "
-        "environment variable APP_NOTIFY_TOKEN",
+        "server.host": "cannot read `server.host` from the pass entry '-x': no entry has such a name (empty, beginning "
+        "with `-`, or with a NUL or a line break), written in the environment variable `APP_SERVER_HOST`",
+        "notify.token": "cannot read `notify.token` from pass: a `{ref+pass://` in it is never closed by `}`, written in the "
+        "environment variable `APP_NOTIFY_TOKEN`",
     }
     # The `problems` say what `get` says.
     for key in ["server.host", "notify.token"]:
@@ -140,13 +140,13 @@ def test_each_way_pass_can_fail_is_a_pass_error_with_the_entry_and_what_pass_sai
             within.notify.token
         error = raised.value
         assert isinstance(error, ConfigError) and error.key == "notify.token" and error.entry == entry
-        assert str(error) == f"cannot read notify.token from the pass entry {entry!r}: {error.reason}"
+        assert str(error) == f"cannot read `notify.token` from the pass entry {entry!r}: {error.reason}"
         assert error.__context__ is None
         return error
 
     error = fail("missing/x")
     assert error.failure == "failed"
-    assert error.reason == f"{fake_pass} exited with status 1: Error: missing/x is not in the password store."
+    assert error.reason == f"`{fake_pass}` exited with status 1: Error: missing/x is not in the password store."
     assert fail("app/latin1").failure == "not_utf8"
     for entry in ["", "-x", "a\nb", "a\x00b"]:
         assert fail(entry).failure == "bad_entry"
@@ -173,7 +173,7 @@ def test_messages_of_pass_can_be_given_in_a_program_s_own_words(defaults, fake_p
         config.notify.token
     with pytest.raises(PassError, match="^server.host: unclosed$"):
         config.server.host
-    assert config.problems()["server.host"] == "server.host: unclosed, written in the environment variable APP_SERVER_HOST"
+    assert config.problems()["server.host"] == "server.host: unclosed, written in the environment variable `APP_SERVER_HOST`"
 
 
 def test_an_entry_is_read_once_until_reload_and_its_value_is_in_no_message(defaults, fake_pass, tmp_path):
@@ -229,7 +229,7 @@ def test_a_fragment_takes_a_line_by_its_number_or_a_field_by_its_name(defaults, 
             config.server.host
         error = raised.value
         assert (error.failure, error.entry, error.fragment, error.reason) == (failure, "db/app", fragment, reason)
-        assert str(error) == f"cannot read server.host from the pass entry 'db/app': {reason}"
+        assert str(error) == f"cannot read `server.host` from the pass entry 'db/app': {reason}"
         assert "sky" not in repr(error.args) and "pw" not in str(error)
     # One run of pass for an entry, whichever lines are taken of it.
     environ["APP_SERVER_HOST"] = f"{{ref+pass://count{calls}}}{{ref+pass://count{calls}#1}}"
@@ -241,10 +241,10 @@ def test_a_fragment_that_is_no_line_number_or_field_is_a_problem_found_without_r
     config = Config(defaults, prefix="APP_", environ=environ, pass_program=tmp_path / "nonexistent")
     reason = "is no line number or field (it is empty, 0, a number beginning with 0, or too large)"
     assert config.problems() == {
-        "server.host": f"cannot read server.host from the pass entry 'db/app': #01 {reason}, written in the "
-        "environment variable APP_SERVER_HOST",
-        "notify.token": f"cannot read notify.token from the pass entry 'db/app': # {reason}, written in the "
-        "environment variable APP_NOTIFY_TOKEN",
+        "server.host": f"cannot read `server.host` from the pass entry 'db/app': `#01` {reason}, written in the "
+        "environment variable `APP_SERVER_HOST`",
+        "notify.token": f"cannot read `notify.token` from the pass entry 'db/app': `#` {reason}, written in the "
+        "environment variable `APP_NOTIFY_TOKEN`",
     }
     for fragment in ["0", "01", ""]:
         with pytest.raises(PassError) as raised:

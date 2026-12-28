@@ -24,7 +24,7 @@ tag="${1:?usage: scripts/build-release.sh <tag>}"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 git rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null || {
-    echo "no tag $tag" >&2
+    echo "no tag \`$tag\`" >&2
     exit 1
 }
 
@@ -44,7 +44,7 @@ maturin="${MATURIN:-maturin}"
 base="${XDG_RUNTIME_DIR:-}"
 [ -n "$base" ] || [ "${GITHUB_ACTIONS:-}" != true ] || base=/tmp
 [ -n "$base" ] || {
-    echo "XDG_RUNTIME_DIR is not set: no private directory whose path names no one" >&2
+    echo "\`XDG_RUNTIME_DIR\` is not set: no private directory whose path names no one" >&2
     exit 1
 }
 work="$(mktemp -d "$base/release.XXXXXXXX")"
@@ -66,7 +66,7 @@ fi
 licenses="third-party/rust-licenses.html"
 collect="$src/scripts/third-party-licenses.sh"
 [ -x "$collect" ] || {
-    echo "$tag has no scripts/third-party-licenses.sh to collect the license texts" >&2
+    echo "\`$tag\` has no \`scripts/third-party-licenses.sh\` to collect the license texts" >&2
     exit 1
 }
 "$collect" "$src/third-party"
@@ -101,25 +101,25 @@ for file in "$out"/*; do
     case "$file" in
         *.whl) unzip -q "$file" -d "$unpacked" ;;
         *.tar.gz) tar -xzf "$file" -C "$unpacked" ;;
-        *) echo "$file: not a wheel or a source distribution" >&2; failed=1; continue ;;
+        *) echo "\`$file\`: not a wheel or a source distribution" >&2; failed=1; continue ;;
     esac
     case "$file" in
         *.whl) held=("$unpacked"/*.dist-info/licenses/"$licenses") ;;
         *) held=("$unpacked"/*/"$licenses") ;;
     esac
     [ -s "${held[0]}" ] || {
-        echo "$(basename "$file") does not hold $licenses (license-files in pyproject.toml)" >&2
+        echo "\`$(basename "$file")\` does not hold \`$licenses\` (\`license-files\` in \`pyproject.toml\`)" >&2
         failed=1
     }
     found="$(grep -rlaF "${patterns[@]}" "$unpacked")" && status=0 || status=$?
     case "$status" in
         0)
-            echo "$(basename "$file") names a path of this machine in:" >&2
+            echo "\`$(basename "$file")\` names a path of this machine in:" >&2
             sed "s|^$unpacked/|  |" <<<"$found" >&2
             failed=1
             ;;
         1) ;;
-        *) echo "$(basename "$file"): grep failed" >&2; failed=1 ;;
+        *) echo "\`$(basename "$file")\`: \`grep\` failed" >&2; failed=1 ;;
     esac
 done
 [ "$failed" = 0 ] || exit 1

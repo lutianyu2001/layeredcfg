@@ -247,7 +247,7 @@ fn a_default_that_refers_to_pass_is_refused_and_one_that_escapes_is_text() {
     let error = Config::parse("[a]\nb = \"ref+pass://x\"\n", options(&environment), "defaults").unwrap_err();
     assert_eq!(
         error.message(),
-        "defaults:2:5: a.b refers to pass (ref+pass:// or {ref+pass://), which only the layers above the defaults may"
+        "defaults:2:5: `a.b` refers to pass (`ref+pass://` or `{ref+pass://`), which only the layers above the defaults may"
     );
     let config = Config::parse("token = \"{{ref+pass://x}\"\n", options(&environment), "defaults").unwrap();
     assert_eq!(config.get("token").unwrap(), text("{ref+pass://x}"));
@@ -261,7 +261,7 @@ fn a_reference_for_a_setting_that_is_not_text_is_a_value_that_does_not_convert()
     environment.set("APP_SERVER_PORT", "ref+pass://app/port");
     let error = config.get("server.port").unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
-    assert_eq!(error.message(), "invalid value for server.port: \"ref+pass://app/port\" (expected int)");
+    assert_eq!(error.message(), "invalid value for `server.port`: \"ref+pass://app/port\" (expected int)");
     assert_eq!(config.problems()[0].kind, ProblemKind::InvalidValue);
     // A list's items are text, but not a text setting's: no reference is followed in them.
     environment.set("APP_SERVER_HOSTS", "ref+pass://a,{ref+pass://b}");
@@ -304,11 +304,11 @@ fn a_reference_written_wrongly_is_an_error_and_a_problem_found_without_running_p
     }
     environment.set("APP_NOTIFY_TOKEN", "x{ref+pass://app/token");
     let error = config.get("notify.token").unwrap_err();
-    assert_eq!(error.message(), "cannot read notify.token from pass: a {ref+pass:// in it is never closed by }");
+    assert_eq!(error.message(), "cannot read `notify.token` from pass: a `{ref+pass://` in it is never closed by `}`");
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://-x");
     assert_eq!(
         config.get("notify.token").unwrap_err().message(),
-        "cannot read notify.token from the pass entry \"-x\": no entry has such a name (empty, beginning with '-', \
+        "cannot read `notify.token` from the pass entry \"-x\": no entry has such a name (empty, beginning with `-`, \
          or with a NUL or a line break)"
     );
     environment.remove("APP_NOTIFY_TOKEN");
@@ -334,7 +334,7 @@ fn each_way_pass_can_fail_is_its_own_error_with_the_setting_the_entry_and_what_p
         assert_eq!(error.kind(), ErrorKind::Pass);
         assert_eq!(error.key(), "notify.token");
         assert_eq!(error.entry(), Some(OsStr::new(entry)));
-        assert!(error.message().starts_with(&format!("cannot read notify.token from the pass entry \"{entry}\": ")));
+        assert!(error.message().starts_with(&format!("cannot read `notify.token` from the pass entry \"{entry}\": ")));
         assert!(error.message().ends_with(error.reason().unwrap()));
         error
     };
@@ -344,31 +344,31 @@ fn each_way_pass_can_fail_is_its_own_error_with_the_setting_the_entry_and_what_p
     let program = fake_pass().display();
     assert_eq!(
         error.reason(),
-        Some(&*format!("{program} exited with status 1: Error: missing/x is not in the password store."))
+        Some(&*format!("`{program}` exited with status 1: Error: missing/x is not in the password store."))
     );
     // What pass wrote is one line in the message: its control characters are spaces.
     let error = fail("missing/\x1b[31mred\t");
     assert_eq!(
         error.reason(),
-        Some(&*format!("{program} exited with status 1: Error: missing/ [31mred  is not in the password store."))
+        Some(&*format!("`{program}` exited with status 1: Error: missing/ [31mred  is not in the password store."))
     );
     let error = fail("app/killed");
     assert_eq!(error.pass_failure(), Some(PassFailure::Failed));
-    assert_eq!(error.reason(), Some(&*format!("{program} was stopped by signal 9")));
+    assert_eq!(error.reason(), Some(&*format!("`{program}` was stopped by signal 9")));
     let error = fail("app/latin1");
     assert_eq!(error.pass_failure(), Some(PassFailure::NotUtf8));
-    assert_eq!(error.reason(), Some(&*format!("what {program} wrote is not UTF-8")));
+    assert_eq!(error.reason(), Some(&*format!("what `{program}` wrote is not UTF-8")));
     // The program is killed at the timeout, also while a process it started holds its output open.
     let started = Instant::now();
     let error = fail_in(&impatient, "app/slow");
     assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
     assert_eq!(error.pass_failure(), Some(PassFailure::TimedOut));
-    assert_eq!(error.reason(), Some(&*format!("{program} did not end within 0.3 s and was killed")));
+    assert_eq!(error.reason(), Some(&*format!("`{program}` did not end within 0.3 s and was killed")));
     let missing = parse(Options { pass_program: "/nonexistent/pass".into(), ..options(&environment) });
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://app/token");
     let error = missing.get("notify.token").unwrap_err();
     assert_eq!(error.pass_failure(), Some(PassFailure::NotStarted));
-    assert_eq!(error.reason(), Some("cannot run /nonexistent/pass: No such file or directory"));
+    assert_eq!(error.reason(), Some("cannot run `/nonexistent/pass`: No such file or directory"));
     // Also when it closes its output and goes on; one that ends in time after that gives what it wrote.
     assert_eq!(fail_in(&impatient, "app/closes").pass_failure(), Some(PassFailure::TimedOut));
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://app/lingers");
@@ -532,7 +532,7 @@ fn a_fragment_takes_a_line_by_its_number_or_a_field_by_its_name() {
         assert_eq!(error.fragment(), Some(fragment), "{value}");
         assert_eq!(error.reason(), Some(reason), "{value}");
         let entry = error.entry().unwrap().to_str().unwrap().to_owned();
-        assert_eq!(error.message(), format!("cannot read server.host from the pass entry \"{entry}\": {reason}"));
+        assert_eq!(error.message(), format!("cannot read `server.host` from the pass entry \"{entry}\": {reason}"));
         for secret in ["secret-token", "second line", "pw", "sky", "username: first"] {
             assert!(!format!("{error:?}").contains(secret), "{value}: {error:?}");
         }
@@ -572,7 +572,7 @@ fn a_fragment_that_is_no_line_number_or_field_is_refused_without_running_pass() 
         assert_eq!(
             error.reason(),
             Some(&*format!(
-                "#{fragment} is no line number or field (it is empty, 0, a number beginning with 0, or too large)"
+                "`#{fragment}` is no line number or field (it is empty, 0, a number beginning with 0, or too large)"
             ))
         );
         let problems = config.problems();

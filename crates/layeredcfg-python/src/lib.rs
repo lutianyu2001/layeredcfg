@@ -132,7 +132,7 @@ fn layer_from_name(name: &str) -> PyResult<Source> {
     layers
         .into_iter()
         .find(|layer| layer.name() == name)
-        .ok_or_else(|| PyValueError::new_err(format!("no such layer: {name}")))
+        .ok_or_else(|| PyValueError::new_err(format!("no such layer: `{name}`")))
 }
 
 #[pyclass(name = "State", module = "layeredcfg._core", frozen)]

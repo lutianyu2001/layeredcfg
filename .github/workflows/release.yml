@@ -74,7 +74,7 @@ jobs:
             | python3 -c 'import json, os, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == os.environ["CRATE"]))')
           # A pre-release keeps the version of the release it leads to.
           if [ "$PRERELEASE" != true ] && [ "v$version" != "$TAG" ]; then
-            echo "tag $TAG doesn't match version $version" >&2
+            echo "tag \`$TAG\` doesn't match version $version" >&2
             exit 1
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"

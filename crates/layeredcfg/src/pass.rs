@@ -34,7 +34,7 @@ pub(crate) fn valid_entry(entry: &[u8]) -> bool {
 }
 
 pub(crate) const BAD_ENTRY: &str =
-    "no entry has such a name (empty, beginning with '-', or with a NUL or a line break)";
+    "no entry has such a name (empty, beginning with `-`, or with a NUL or a line break)";
 
 /// The entries read so far, by their names, for the life of a configuration. Its clones start with what it has.
 #[derive(Default)]
@@ -77,7 +77,9 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| Failure::new(PassFailure::NotStarted, format!("cannot run {name}: {}", os_message(&error))))?;
+        .map_err(|error| {
+            Failure::new(PassFailure::NotStarted, format!("cannot run `{name}`: {}", os_message(&error)))
+        })?;
     let output = match collect(&mut child, deadline) {
         Ok(output) => output,
         Err(failure) => {
@@ -100,7 +102,7 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
                 stop(&mut child);
                 return Err(Failure::new(
                     PassFailure::Failed,
-                    format!("cannot wait for {name}: {}", os_message(&error)),
+                    format!("cannot wait for `{name}`: {}", os_message(&error)),
                 ));
             }
         }
@@ -117,19 +119,23 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
             if said.is_empty() { ended } else { format!("{ended}: {said}") },
         ));
     }
-    String::from_utf8(stdout).map_err(|_| Failure::new(PassFailure::NotUtf8, format!("what {name} wrote is not UTF-8")))
+    String::from_utf8(stdout)
+        .map_err(|_| Failure::new(PassFailure::NotUtf8, format!("what `{name}` wrote is not UTF-8")))
 }
 
 fn timed_out(name: &str, timeout: Duration) -> Failure {
-    Failure::new(PassFailure::TimedOut, format!("{name} did not end within {} s and was killed", timeout.as_secs_f64()))
+    Failure::new(
+        PassFailure::TimedOut,
+        format!("`{name}` did not end within {} s and was killed", timeout.as_secs_f64()),
+    )
 }
 
 /// How the program ended: its exit status, or the signal that stopped it.
 fn ended(name: &str, status: ExitStatus) -> String {
     match (status.code(), crate::sys::signal(status)) {
-        (Some(code), _) => format!("{name} exited with status {code}"),
-        (None, Some(signal)) => format!("{name} was stopped by signal {signal}"),
-        (None, None) => format!("{name} failed"),
+        (Some(code), _) => format!("`{name}` exited with status {code}"),
+        (None, Some(signal)) => format!("`{name}` was stopped by signal {signal}"),
+        (None, None) => format!("`{name}` failed"),
     }
 }
 
