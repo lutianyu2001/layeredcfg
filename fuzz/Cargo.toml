@@ -11,7 +11,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 layeredcfg = { path = "../crates/layeredcfg" }
 
-# Not a member of the main workspace: built by cargo fuzz, on nightly.
+# Not a member of the main workspace: built by `cargo fuzz`, on nightly.
 [workspace]
 
 [[bin]]

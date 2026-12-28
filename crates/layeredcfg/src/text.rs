@@ -34,7 +34,7 @@ fn kind(code: u32) -> CharKind {
         && byte.is_ascii()
     {
         return match byte {
-            // Python's str.isspace() in ASCII: \t, \n, \x0b, \x0c, \r, \x1c to \x1f and the space.
+            // Python's `str.isspace()` in ASCII: \t, \n, \x0b, \x0c, \r, \x1c to \x1f and the space.
             b'\t'..=b'\r' | 0x1C..=b' ' => CharKind::Space,
             b'0'..=b'9' => CharKind::Digit(byte - b'0'),
             _ => CharKind::Other,
@@ -239,7 +239,7 @@ pub fn parse_int(raw: &[u8]) -> Option<i64> {
     let s = strip_number(&ascii);
     let mut at = 0;
     let negative = sign(s, &mut at);
-    // Accumulated as an unsigned magnitude, which also holds the most negative number; nothing once past u64.
+    // Accumulated as an unsigned magnitude, which also holds the most negative number; nothing once past `u64`.
     let mut magnitude = Some(0u64);
     let add = |digit: u8| magnitude = magnitude.and_then(|m| m.checked_mul(10)?.checked_add(u64::from(digit - b'0')));
     if !digit_run(s, &mut at, add) || at != s.len() {
@@ -319,7 +319,7 @@ pub fn split_list(s: &str) -> Vec<String> {
 /// The text between commas, as it is.
 pub(crate) fn comma_separated(s: &str) -> impl Iterator<Item = &str> {
     // The commas found byte by byte (a comma is ASCII, so each cut falls between characters) rather than by
-    // str::split, whose memchr reads a word at a time and is past what Kani proves in time.
+    // `str::split`, whose `memchr` reads a word at a time and is past what Kani proves in time.
     let mut start = 0;
     (0..=s.len()).filter(|&at| s.as_bytes().get(at).is_none_or(|&c| c == b',')).map(move |end| {
         let part = &s[start..end];
@@ -368,7 +368,7 @@ pub fn format_float(value: f64) -> String {
             out += ".";
             out += rest;
         }
-        // Writing to a String does not fail.
+        // Writing to a `String` does not fail.
         let _ = write!(out, "e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.unsigned_abs());
     }
     out

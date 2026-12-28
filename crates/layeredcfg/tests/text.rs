@@ -52,7 +52,8 @@ fn floats_are_read_as_python_float_reads_them() {
     }
 }
 
-// Beyond ASCII, without set_beyond_ascii (tests/beyond_ascii.rs gives one): whitespace is Unicode's and no digit is.
+// Beyond ASCII, without `set_beyond_ascii` (`tests/beyond_ascii.rs` gives one): whitespace is Unicode's and no digit
+// is.
 #[test]
 fn whitespace_beyond_ascii_is_unicodes_and_digits_are_ascii() {
     assert_eq!(int("\u{A0}5\u{3000}"), Some(5)); // a no-break space and an ideographic space around
@@ -63,7 +64,7 @@ fn whitespace_beyond_ascii_is_unicodes_and_digits_are_ascii() {
         assert_eq!(float(digits), None, "{digits:?}");
     }
     // No other character beyond ASCII (full-width signs, points and letters, a superscript, zero-width and byte order
-    // marks), and not \x1c to \x1f, which str.isspace() takes but int() and float() do not.
+    // marks), and not \x1c to \x1f, which `str.isspace()` takes but `int()` and `float()` do not.
     let bad: [&[u8]; 9] = [
         b"\x1c5",
         b"5\x1f",

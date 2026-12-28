@@ -173,10 +173,11 @@ fn references_inside_a_value_are_replaced_and_what_pass_gives_is_not_read_again(
     // Side by side, and the same entry twice.
     environment.set("APP_SERVER_HOST", "{ref+pass://app/no-newline}{ref+pass://app/no-newline}");
     assert_eq!(config.get("server.host").unwrap(), text("lastlast"));
-    // An entry runs to the first }.
+    // An entry runs to the first `}`.
     environment.set("APP_SERVER_HOST", "<{ref+pass://x{y}z}>");
     assert_eq!(config.get("server.host").unwrap(), text("<2|x{yz}>"));
-    // {{ref+pass:// is the text {ref+pass://, also in a value that has references, and only that opening is escaped.
+    // `{{ref+pass://` is the text `{ref+pass://`, also in a value that has references, and only that opening is
+    // escaped.
     environment.set("APP_SERVER_HOST", "{{ref+pass://app/token} {ref+pass://app/no-newline} {{x} {{{ref+pass://y}");
     assert_eq!(config.get("server.host").unwrap(), text("{ref+pass://app/token} last {{x} {{ref+pass://y}"));
     assert_eq!(config.references("server.host").unwrap(), ["app/no-newline"]);
@@ -190,7 +191,7 @@ fn references_inside_a_value_are_replaced_and_what_pass_gives_is_not_read_again(
 #[test]
 fn a_value_that_refers_to_pass_is_shown_masked_without_pass_being_run() {
     let environment = FakeEnvironment::default();
-    // A program that is not there: shown and references do not run it.
+    // A program that is not there: `shown` and `references` do not run it.
     let config = parse(Options { pass_program: "/nonexistent/pass".into(), ..options(&environment) });
     for value in ["ref+pass://app/token", "public part {ref+pass://app/token}"] {
         environment.set("APP_SERVER_HOST", value);
@@ -210,7 +211,7 @@ fn every_layer_above_the_defaults_takes_references_on_its_final_text() {
     let scratch = Scratch::new();
     let environment = FakeEnvironment::default();
     environment.set("ENTRY", "app/token");
-    // In an env-style file the reference is read after its quotes and its ${NAME}.
+    // In an env-style file the reference is read after its quotes and its `${NAME}`.
     let file =
         scratch.write(".env", "APP_SERVER_HOST=\"ref+pass://${ENTRY}\"\nAPP_NOTIFY_TOKEN='{ref+pass://app/crlf}'\n");
     let user = scratch.write("user.toml", "[server]\nhost = \"ref+pass://app/no-newline\"\n");
@@ -382,7 +383,7 @@ fn each_way_pass_can_fail_is_its_own_error_with_the_setting_the_entry_and_what_p
     environment.set("APP_NOTIFY_TOKEN", format!("{{ref+pass://count{}}}{{ref+pass://-x}}", calls.display()));
     assert_eq!(config.get("notify.token").unwrap_err().pass_failure(), Some(PassFailure::BadEntry));
     assert!(!calls.exists());
-    // A failure of one entry fails the value; an error of pass is not kept, the next get runs pass again.
+    // A failure of one entry fails the value; an error of pass is not kept, the next `get` runs pass again.
     environment.set("APP_NOTIFY_TOKEN", "{ref+pass://app/token}{ref+pass://missing/y}");
     assert_eq!(config.get("notify.token").unwrap_err().entry(), Some(OsStr::new("missing/y")));
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://app/token");
@@ -412,7 +413,7 @@ fn an_entry_is_read_once_until_the_files_are_read_again_and_its_value_is_in_no_m
     config.reload_files().unwrap();
     assert_eq!(config.get("notify.token").unwrap(), text("counted"));
     assert_eq!(count(), 2);
-    // The value is in no Debug output of the configuration, its state or an error.
+    // The value is in no `Debug` output of the configuration, its state or an error.
     environment.set("APP_SERVER_HOST", "ref+pass://app/token");
     environment.set("APP_SERVER_PORT", "{ref+pass://app/token}");
     assert_eq!(config.get("server.host").unwrap(), text("secret-token"));
@@ -440,7 +441,7 @@ fn persist_writes_the_references_as_given_never_what_pass_gives() {
     let value = "postgres://app:{ref+pass://db/app}@db.local/{{ref+pass://x}";
     assert_eq!(config.persist("server.host", value, None).unwrap(), text(value));
     assert_eq!(fs::read_to_string(&file).unwrap(), format!("A=1\nAPP_SERVER_HOST='{value}'\n"));
-    // Read again, the file gives the same references; persist ran no pass, and shown runs none.
+    // Read again, the file gives the same references; `persist` ran no pass, and `shown` runs none.
     config.reload_files().unwrap();
     assert_eq!(config.references("server.host").unwrap(), ["db/app"]);
     assert_eq!(config.shown("server.host").unwrap(), text("***"));
@@ -509,7 +510,7 @@ fn a_fragment_takes_a_line_by_its_number_or_a_field_by_its_name() {
         ("ref+pass://app/fields#user name", "spaced"),
         ("{ref+pass://app/fields#username}@{ref+pass://app/fields#1}/{ref+pass://app/token}", "sky@pw/secret-token"),
         ("ref+pass://app/empty#1", ""),
-        // Split at the last #: an entry with a # in its name is written with a fragment of its own.
+        // Split at the last `#`: an entry with a `#` in its name is written with a fragment of its own.
         ("ref+pass://a#b#1", "2|a#b"),
         ("{ref+pass://a#b#1}", "2|a#b"),
     ] {
@@ -585,7 +586,7 @@ fn a_fragment_that_is_no_line_number_or_field_is_refused_without_running_pass() 
     environment.remove("APP_NOTIFY_TOKEN");
     let error = config.set("notify.token", "ref+pass://x#0").unwrap_err();
     assert_eq!(error.pass_failure(), Some(PassFailure::BadFragment));
-    // A setting's value with a fragment is still a reference for shown and persist.
+    // A setting's value with a fragment is still a reference for `shown` and `persist`.
     config.set("notify.token", "ref+pass://db/app#username").unwrap();
     assert_eq!(config.shown("notify.token").unwrap(), text("***"));
     assert_eq!(config.references("notify.token").unwrap(), ["db/app#username"]);
@@ -610,14 +611,14 @@ fn with_references_off_the_text_is_as_written_and_pass_never_runs() {
     // Defaults that hold such text load, and give it as it is.
     let mut config = Config::parse(&defaults, given, "defaults").unwrap();
     assert_eq!(config.get("server.host").unwrap(), text(&whole));
-    assert_eq!(config.get("notify.token").unwrap(), text(&inside)); // the {{ kept too
+    assert_eq!(config.get("notify.token").unwrap(), text(&inside)); // the `{{` kept too
     assert_eq!(config.path("notify.token").unwrap(), PathBuf::from(&inside));
     // Masked only as a secret, references none, problems none.
     assert_eq!(config.shown("server.host").unwrap(), text("***"));
     assert_eq!(config.shown("notify.token").unwrap(), text(&inside));
     assert!(config.references("notify.token").unwrap().is_empty());
     assert!(config.problems().is_empty());
-    // An unclosed brace, a bad entry and a bad fragment are text to set, persist and the user's files.
+    // An unclosed brace, a bad entry and a bad fragment are text to `set`, `persist` and the user's files.
     for value in ["{ref+pass://x", "ref+pass://-x", "ref+pass://x#0"] {
         config.set("notify.token", value).unwrap();
         assert_eq!(config.get("notify.token").unwrap(), text(value));

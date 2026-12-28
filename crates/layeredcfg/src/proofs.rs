@@ -89,7 +89,7 @@ fn strip_takes_whitespace_off_once_and_for_all() {
 fn strip_str_cuts_at_the_boundaries_of_characters() {
     let (bytes, len) = any_bytes::<6>();
     if let Ok(s) = std::str::from_utf8(&bytes[..len]) {
-        let _ = text::strip_str(s); // slicing a str elsewhere would panic
+        let _ = text::strip_str(s); // slicing a `str` elsewhere would panic
     }
 }
 
@@ -105,7 +105,7 @@ fn parse_int_does_not_panic_or_overflow() {
 fn parse_int_reads_plain_numbers_as_the_standard_library_does() {
     let (bytes, len) = any_bytes::<6>();
     let s = &bytes[..len];
-    // Without whitespace, underscores or digits beyond ASCII, int() and str::parse take the same numbers.
+    // Without whitespace, underscores or digits beyond ASCII, `int()` and `str::parse` take the same numbers.
     kani::assume(s.iter().all(|&c| c.is_ascii_digit() || c == b'+' || c == b'-'));
     assert!(text::parse_int(s) == std::str::from_utf8(s).unwrap().parse::<i64>().ok());
 }
@@ -123,7 +123,7 @@ fn parse_int_is_exact_after(start: &[u8; 19]) {
     assert!(text::parse_int(&bytes) == std::str::from_utf8(&bytes).unwrap().parse::<i64>().ok());
 }
 
-// Where i64 ends (…5807, …5808), and where the magnitude no longer fits u64 (…1615, …1616, and past it in the
+// Where `i64` ends (…5807, …5808), and where the magnitude no longer fits `u64` (…1615, …1616, and past it in the
 // multiplication): through every overflow.
 
 #[kani::proof]
@@ -153,9 +153,9 @@ fn parse_int_is_exact_past_u64_negative() {
 #[kani::proof]
 #[kani::unwind(8)]
 fn split_list_cuts_at_the_commas_and_nowhere_else() {
-    // split_list strips what is between the commas (strip_str, whose proofs are above) and leaves out what is empty;
-    // the cutting is what is left to prove. Stripping each part here too would multiply the loops past what the
-    // solver does in an hour.
+    // `split_list` strips what is between the commas (`strip_str`, whose proofs are above) and leaves out what is
+    // empty; the cutting is what is left to prove. Stripping each part here too would multiply the loops past what
+    // the solver does in an hour.
     let (bytes, len) = any_bytes::<6>();
     let Ok(s) = std::str::from_utf8(&bytes[..len]) else {
         return;

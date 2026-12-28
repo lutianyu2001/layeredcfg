@@ -68,7 +68,7 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
         return Err(Failure::new(PassFailure::BadEntry, BAD_ENTRY));
     }
     let name = Path::new(program).display().to_string();
-    // A timeout past what an Instant can hold is none at all.
+    // A timeout past what an `Instant` can hold is none at all.
     let deadline = Instant::now().checked_add(timeout);
     let mut child = Command::new(program)
         .arg("show")

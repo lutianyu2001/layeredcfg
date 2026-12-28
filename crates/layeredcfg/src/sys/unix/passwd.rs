@@ -53,7 +53,7 @@ pub(crate) enum User<'a> {
 /// The user the process runs as.
 #[allow(unsafe_code)]
 pub(crate) fn current() -> User<'static> {
-    // SAFETY: getuid has no preconditions and cannot fail (POSIX).
+    // SAFETY: `getuid` has no preconditions and cannot fail (POSIX).
     User::Id(unsafe { libc::getuid() })
 }
 
@@ -67,7 +67,7 @@ pub(crate) fn home_of_name(name: &[u8]) -> Option<Vec<u8>> {
 /// database cannot be read.
 #[allow(unsafe_code)]
 pub(crate) fn home(user: User<'_>) -> Option<Vec<u8>> {
-    // SAFETY: sysconf has no preconditions; any name is valid to ask for (it gives -1 for one it does not know).
+    // SAFETY: `sysconf` has no preconditions; any name is valid to ask for (it gives -1 for one it does not know).
     let suggested = unsafe { libc::sysconf(libc::_SC_GETPW_R_SIZE_MAX) };
     retry(first_size(suggested), &LIMITS, |size| attempt(user, size))
 }
@@ -103,22 +103,22 @@ fn attempt(user: User<'_>, size: usize) -> Attempt {
     let mut entry = MaybeUninit::<libc::passwd>::uninit();
     let mut found: *mut libc::passwd = ptr::null_mut();
     let code = match user {
-        // SAFETY: entry is writable storage for one passwd, buffer is writable for buffer.len() bytes, and found is
-        // a writable pointer: what getpwuid_r takes (POSIX). Of the memory Rust owns, it writes only these three (the
-        // C library keeps state of its own besides: errno, its NSS modules, their files).
+        // SAFETY: `entry` is writable storage for one `passwd`, `buffer` is writable for `buffer.len()` bytes, and
+        // `found` is a writable pointer: what `getpwuid_r` takes (POSIX). Of the memory Rust owns, it writes only
+        // these three (the C library keeps state of its own besides: `errno`, its NSS modules, their files).
         User::Id(id) => unsafe {
             libc::getpwuid_r(id, entry.as_mut_ptr(), buffer.as_mut_ptr(), buffer.len(), &raw mut found)
         },
-        // SAFETY: as above, and name is a NUL-terminated string that outlives the call.
+        // SAFETY: as above, and `name` is a NUL-terminated string that outlives the call.
         User::Name(name) => unsafe {
             libc::getpwnam_r(name.as_ptr(), entry.as_mut_ptr(), buffer.as_mut_ptr(), buffer.len(), &raw mut found)
         },
     };
-    // SAFETY: what read takes, as getpwuid_r and getpwnam_r leave it: found is null, or, when code is 0, points to
-    // entry (glibc, musl and macOS set *result to the entry they were given, or to null), filled in, whose pw_dir is
-    // null or a NUL-terminated string. POSIX puts it in buffer, which is borrowed, unchanged, while read runs; an NSS
-    // module may point it elsewhere instead (nss-systemd up to v245 gave root's and nobody's as static strings),
-    // which lives as long as the module.
+    // SAFETY: what `read` takes, as `getpwuid_r` and `getpwnam_r` leave it: `found` is null, or, when `code` is 0,
+    // points to `entry` (glibc, musl and macOS set `*result` to the entry they were given, or to null), filled in,
+    // whose `pw_dir` is null or a NUL-terminated string. POSIX puts it in `buffer`, which is borrowed, unchanged,
+    // while `read` runs; an NSS module may point it elsewhere instead (nss-systemd up to v245 gave root's and
+    // nobody's as static strings), which lives as long as the module.
     unsafe { read(code, found, &entry, &buffer) }
 }
 
@@ -145,7 +145,7 @@ pub(crate) unsafe fn read(
         return Attempt::NoUser;
     }
     debug_assert!(ptr::eq(found, entry.as_ptr()), "the entry found is not the one given");
-    // SAFETY: by the contract, found points to entry, which is filled in and borrowed for this call.
+    // SAFETY: by the contract, `found` points to `entry`, which is filled in and borrowed for this call.
     let directory = unsafe { (*found).pw_dir };
     if directory.is_null() {
         return Attempt::Found(None);
@@ -233,7 +233,7 @@ mod tests {
     #[allow(unsafe_code)]
     fn filled(directory: Option<&[u8]>, at: usize, size: usize) -> (Vec<c_char>, MaybeUninit<libc::passwd>) {
         let mut buffer: Vec<c_char> = vec![0x55; size];
-        // SAFETY: every field of passwd is an integer or a pointer, for which all zeros is valid (0, null).
+        // SAFETY: every field of `passwd` is an integer or a pointer, for which all zeros is valid (0, null).
         let mut entry: libc::passwd = unsafe { MaybeUninit::zeroed().assume_init() };
         if let Some(directory) = directory {
             for (i, &byte) in directory.iter().enumerate() {
@@ -249,7 +249,7 @@ mod tests {
     #[allow(unsafe_code)]
     fn read_copies_the_directory_out_of_the_buffer_and_reports_the_rest() {
         let (buffer, entry) = filled(Some(b"/home/a"), 3, 16);
-        // SAFETY: entry is filled in, its pw_dir a NUL-terminated string in buffer, and found points to it.
+        // SAFETY: `entry` is filled in, its `pw_dir` a NUL-terminated string in `buffer`, and `found` points to it.
         let found = unsafe { super::read(0, entry.as_ptr(), &entry, &buffer) };
         assert_eq!(found, Attempt::Found(Some(b"/home/a".to_vec())));
         // The string ends at the buffer's last byte.
@@ -259,16 +259,17 @@ mod tests {
         assert_eq!(found, Attempt::Found(Some(b"/x".to_vec())));
         // A directory outside the buffer, as an NSS module may give.
         let (elsewhere, entry) = filled(Some(b"/root"), 0, 8);
-        // SAFETY: entry is filled in, its pw_dir a NUL-terminated string in elsewhere, alive until after the call.
+        // SAFETY: `entry` is filled in, its `pw_dir` a NUL-terminated string in `elsewhere`, alive until after the
+        // call.
         let found = unsafe { super::read(0, entry.as_ptr(), &entry, &[]) };
         assert_eq!(found, Attempt::Found(Some(b"/root".to_vec())));
         drop(elsewhere);
         let (buffer, entry) = filled(None, 0, 4);
-        // SAFETY: entry is filled in, with no directory, and found points to it.
+        // SAFETY: `entry` is filled in, with no directory, and `found` points to it.
         let found = unsafe { super::read(0, entry.as_ptr(), &entry, &buffer) };
         assert_eq!(found, Attempt::Found(None));
         let entry = MaybeUninit::uninit();
-        // SAFETY: found is null, so nothing is read.
+        // SAFETY: `found` is null, so nothing is read.
         let none = unsafe { super::read(0, ptr::null(), &entry, &[]) };
         assert_eq!(none, Attempt::NoUser);
         // SAFETY: nothing is read when the code is not 0.
@@ -295,7 +296,7 @@ mod tests {
             let by_id = home(current()).expect("the current user has an entry");
             let name = output("id", &["-un"]).expect("id -un names the current user");
             assert_eq!(home_of_name(name.as_bytes()), Some(by_id.clone()));
-            // getent asks the same sources; macOS has none, and dscl there.
+            // `getent` asks the same sources; macOS has none, and `dscl` there.
             if let Some(entry) = output("getent", &["passwd", &name]) {
                 assert_eq!(entry.split(':').nth(5).map(str::as_bytes), Some(&by_id[..]), "{entry}");
             }
@@ -308,7 +309,7 @@ mod tests {
         #[test]
         fn a_buffer_too_small_for_the_real_entry_grows_until_it_fits() {
             for user in [current(), User::Name(c"root")] {
-                // One byte holds no entry: the C library says ERANGE, and the buffer grows.
+                // One byte holds no entry: the C library says `ERANGE`, and the buffer grows.
                 assert_eq!(attempt(user, 1), super::Attempt::Failed(libc::ERANGE));
                 let grown = retry(1, &LIMITS_FULL, |size| attempt(user, size));
                 assert!(grown.as_ref().is_some_and(|home| home.starts_with(b"/")), "{grown:?}");

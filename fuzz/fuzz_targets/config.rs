@@ -84,8 +84,8 @@ fuzz_target!(|data: &[u8]| {
         None => (data, &b""[..]),
     };
     let Ok(toml) = std::str::from_utf8(toml) else { return };
-    // ~name in a path is looked up in the password database, which may go over the network (LDAP, NIS): not for
-    // every run. ~ and ~/ take HOME from the environment, here the value itself.
+    // `~name` in a path is looked up in the password database, which may go over the network (LDAP, NIS): not
+    // for every run. `~` and `~/` take `HOME` from the environment, here the value itself.
     let looks_up_a_user = value.first() == Some(&b'~') && value.get(1).is_some_and(|&c| c != b'/');
     if let Ok(text) = std::str::from_utf8(value) {
         check_references(text);

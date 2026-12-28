@@ -18,8 +18,9 @@ use pyo3::{IntoPyObjectExt, create_exception};
 mod sys;
 use sys::{from_python, to_python};
 
-// A failure comes out as _core.Error(kind, key, raw, expected, message, entry, fragment, pass_failure, reason),
-// which the Python layer turns into its own exceptions with their messages.
+// A failure comes out as
+// `_core.Error(kind, key, raw, expected, message, entry, fragment, pass_failure, reason)`, which the Python
+// layer turns into its own exceptions with their messages.
 create_exception!(_core, Error, PyException);
 
 fn kind_name(kind: ErrorKind) -> &'static str {
@@ -160,7 +161,7 @@ impl Config {
         disabled = BTreeSet::new(), get = None, pass_program = None, pass_timeout = None,
         pass_references = true
     ))]
-    // PyO3 takes the files as a list into a Vec.
+    // PyO3 takes the files as a list into a `Vec`.
     #[allow(clippy::too_many_arguments, clippy::needless_pass_by_value)]
     fn new(
         py: Python<'_>,
@@ -203,7 +204,7 @@ impl Config {
             options.pass_timeout = Duration::try_from_secs_f64(seconds)
                 .map_err(|_| PyValueError::new_err(format!("not a number of seconds to wait for pass: {seconds}")))?;
         }
-        // The environment as the caller's language has it (Python's os.environ), when given.
+        // The environment as the caller's language has it (Python's `os.environ`), when given.
         if let Some(get) = get.filter(|get| !get.is_none(py)) {
             options.environment = python_environment(get, failure.clone());
         }
@@ -404,7 +405,7 @@ fn python_kind(c: char) -> CharKind {
             return CharKind::Space;
         }
         let decimal = DECIMAL.get_or_try_init(py, || py.import("unicodedata")?.getattr("decimal").map(Bound::unbind));
-        // decimal(c, None) is the value of a decimal digit, None for another character.
+        // `decimal(c, None)` is the value of a decimal digit, `None` for another character.
         match decimal.and_then(|decimal| decimal.bind(py).call1((text, py.None()))?.extract::<Option<u8>>()) {
             Ok(Some(digit)) => CharKind::Digit(digit),
             _ => CharKind::Other,

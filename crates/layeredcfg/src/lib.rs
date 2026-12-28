@@ -403,7 +403,7 @@ impl Environment {
     #[must_use]
     pub fn process() -> Self {
         Environment::new(|name| {
-            // A name std::env would refuse is no variable.
+            // A name `std::env` would refuse is no variable.
             let bytes = name.as_encoded_bytes();
             if bytes.is_empty() || bytes.contains(&b'=') || bytes.contains(&0) {
                 return None;

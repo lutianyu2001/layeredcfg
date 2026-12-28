@@ -93,7 +93,8 @@ fn a_home_of_slashes_or_none_is_read_as_python_reads_it() {
     let environment = FakeEnvironment::default();
     let mut config = parse(DEFAULTS, options(&environment, &[]));
     config.set("log.dir", "~/logs").unwrap();
-    // An empty HOME expands nothing, where Python's expanduser makes ~/logs /logs: the path stays relative.
+    // An empty `HOME` expands nothing, where Python's `expanduser` makes `~/logs` `/logs`: the path stays
+    // relative.
     for (home, expanded) in [("/home/someone///", "/home/someone/logs"), ("/", "/logs"), ("", "/srv/app/~/logs")] {
         environment.set("HOME", home);
         assert_eq!(config.path("log.dir").unwrap(), Path::new(expanded), "HOME={home:?}");
@@ -104,7 +105,7 @@ fn a_home_of_slashes_or_none_is_read_as_python_reads_it() {
 #[cfg_attr(miri, ignore = "the password database is the C library's, which Miri cannot call")]
 fn without_home_and_for_a_name_the_password_database_gives_the_home() {
     use std::os::unix::ffi::OsStringExt as _;
-    let environment = FakeEnvironment::default(); // no HOME
+    let environment = FakeEnvironment::default(); // no `HOME`
     let mut config = parse(DEFAULTS, options(&environment, &[]));
     let name = std::process::Command::new("id").arg("-un").output().unwrap();
     let name = String::from_utf8(name.stdout).unwrap().trim_end().to_owned();

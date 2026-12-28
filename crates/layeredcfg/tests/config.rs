@@ -39,7 +39,7 @@ fn the_defaults_say_which_settings_there_are_in_the_file_order_and_their_types()
     assert_eq!(config.source("server.port").unwrap(), Source::Default);
     assert_eq!(config.variable("server.port"), "APP_SERVER_PORT");
     assert!(config.get("server.nope").is_err());
-    // A table's entries together, in the file's order, as Python's tomllib has them.
+    // A table's entries together, in the file's order, as Python's `tomllib` has them.
     let reopened = parse("[b]\nx = 1\n[a]\ny = 2\n[b.c]\nz = 3\n", plain(&environment));
     assert_eq!(reopened.keys(), ["b.x", "b.c.z", "a.y"]);
 }
@@ -107,7 +107,7 @@ fn an_override_is_checked_as_it_is_set_and_kept_in_the_order_first_set_as_text_t
         .map(|(key, text)| (key.to_owned(), text.into()))
         .collect();
     assert_eq!(config.overrides(), expected);
-    // As text that set takes again: what is not text is written as its converted value.
+    // As text that `set` takes again: what is not text is written as its converted value.
     config.set("server.port", 8421.0).unwrap();
     config.set("notify.enabled", 2i64).unwrap();
     assert_eq!(config.overrides()[0].1, "8421");
@@ -138,7 +138,7 @@ fn problems_are_the_values_of_the_environment_and_the_files_that_do_not_convert_
     // An override hides what is under it.
     config.set("server.port", 1i64).unwrap();
     assert_eq!(config.problems().len(), 1);
-    // Values given by a caller are said to be in the file persist writes into.
+    // Values given by a caller are said to be in the file `persist` writes into.
     config.set_file_values([("APP_QUOTA_RATIO".into(), "x".into())].into(), None);
     assert_eq!(config.problems().len(), 1);
     assert_eq!(config.problems()[0].file.as_deref(), Some(file.as_path()));
@@ -526,12 +526,12 @@ fn a_layer_turned_off_is_not_read_while_the_environment_still_gives_the_home_and
     environment.set("APP_SERVER_PORT", "x");
     assert_eq!(all.problems().len(), 1);
     assert!(no_env.problems().is_empty());
-    // persist writes an env-style file, which is off.
+    // `persist` writes an env-style file, which is off.
     let mut no_files = no_files;
     let error = no_files.persist("quota.ratio", 0.2, None).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Io);
     assert_eq!(Scratch::read(&env_file), "APP_SERVER_HOST=${HOST}\nAPP_QUOTA_RATIO=0.5\n");
-    // Where a setting that cannot be overridden may be set, as the layers that are on have it.
+    // Where a setting `that` cannot be overridden may be set, as the layers that are on have it.
     let mut only_defaults = only_defaults;
     let message = |config: &mut Config| config.set("log.max_mib", "1").unwrap_err().message().to_owned();
     assert_eq!(message(&mut only_defaults), "log.max_mib cannot be overridden");

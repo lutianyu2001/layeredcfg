@@ -114,7 +114,7 @@ def test_a_reference_written_wrongly_is_an_error_and_a_problem_found_without_run
         "notify.token": "cannot read notify.token from pass: a {ref+pass:// in it is never closed by }, written in the "
         "environment variable APP_NOTIFY_TOKEN",
     }
-    # The problems say what get says.
+    # The `problems` say what `get` says.
     for key in ["server.host", "notify.token"]:
         with pytest.raises(PassError) as raised:
             config.get(key)

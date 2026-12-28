@@ -38,14 +38,14 @@ __all__ = [
     "find_upward",
 ]
 
-# The messages of the errors, each a str.format template or a callable, given the fields as keywords: key, raw (the
-# value as given), expected (the type's name), variable (the setting's name in the environment and the files), file
-# (the name of the file written into, or of the file a problem is in), allowed and allowed_keys (the settings persist
-# may write, joined and as a list), error (a problem's own message), entry (the entry of pass), fragment (what follows
-# the reference's last #, or None), failure (why it could not be read: unclosed, bad_entry, bad_fragment, not_started,
-# failed, timed_out, not_utf8, no_line, no_field) and reason (that, in words, with what pass wrote to its standard
-# error). The raw value of a secret setting is given as the text *** (whose repr is *** too); a
-# value read from pass is never given.
+# The messages of the errors, each a `str.format` template or a callable, given the fields as keywords: `key`, `raw`
+# (the value as given), `expected` (the type's name), `variable` (the setting's name in the environment and the files),
+# `file` (the name of the file written into, or of the file a problem is in), `allowed` and `allowed_keys` (the
+# settings persist may write, joined and as a list), `error` (a problem's own message), `entry` (the entry of pass),
+# `fragment` (what follows the reference's last `#`, or `None`), `failure` (why it could not be read: `unclosed`,
+# `bad_entry`, `bad_fragment`, `not_started`, failed, `timed_out`, `not_utf8`, `no_line`, `no_field`) and `reason`
+# (that, in words, with what pass wrote to its standard error). The raw value of a secret setting is given as the text
+# `***` (whose repr is `***` too); a value read from pass is never given.
 MESSAGES: dict[str, str | Callable[..., str]] = {
     "unknown_key": "unknown setting: {key}",
     "invalid_value": "invalid value for {key}: {raw!r} (expected {expected})",
@@ -77,7 +77,7 @@ class ConfigError(Exception):
         super().__init__(message)
         self.key = key
 
-    def __str__(self) -> str:  # not KeyError's, which would quote the message
+    def __str__(self) -> str:  # not `KeyError`'s, which would quote the message
         return str(self.args[0])
 
 
@@ -386,7 +386,7 @@ class Config:
         except _core.Error as exc:
             failed = exc.args
         # Raised outside the except block, so that the core's error, whose args have the value (a secret's too), is not
-        # kept as its __context__.
+        # kept as its `__context__`.
         raise self._error(*failed)
 
     def _pass_error(

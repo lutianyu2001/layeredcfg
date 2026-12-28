@@ -14,7 +14,7 @@ rust-version.workspace = true
 [dependencies]
 toml = { version = "1.1.8", default-features = false, features = ["std", "parse", "preserve_order"] }
 
-# The password database's lookup of a home directory (src/sys/unix/passwd.rs).
+# The password database's lookup of a home directory (`src/sys/unix/passwd.rs`).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
@@ -25,8 +25,8 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "warn"
 expect_used = "warn"
-# Each unsafe block does one thing and says why it holds.
+# Each `unsafe` block does one thing and says why it holds.
 undocumented_unsafe_blocks = "warn"
 multiple_unsafe_ops_per_block = "warn"
-# assert!(x.is_empty()) reads better than an assert_eq! with an empty array of a type spelt out.
+# `assert!(x.is_empty())` reads better than an `assert_eq!` with an empty array of a type spelt out.
 assert_is_empty = "allow"

@@ -18,7 +18,8 @@ fn the_password_lookup_retries_end_within_their_limits() {
     let first: usize = kani::any();
     let (mut calls, mut last_size, mut signals) = (0u32, 0usize, 0u32);
     let mut previous: Option<Attempt> = None;
-    // Whether retry may go on after `answer`, given the size it was made with and the signals so far, its own too.
+    // Whether `retry` may go on after `answer`, given the size it was made with and the signals so far, its own
+    // too.
     let goes_on = |answer: &Attempt, size: usize, signals: u32| match answer {
         Attempt::Failed(libc::EINTR) => signals <= MOST_INTERRUPTIONS,
         Attempt::Failed(libc::ERANGE) => size < MOST_SIZE,

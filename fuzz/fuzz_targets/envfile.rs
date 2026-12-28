@@ -13,7 +13,7 @@ fuzz_target!(|data: &[u8]| {
         assert!(!assignment.name.is_empty());
         at = assignment.end;
     }
-    // Unless a quote never closed would take it in, which replace refuses.
+    // Unless a quote never closed would take it in, which `replace` refuses.
     let written = envfile::quote(data);
     if let Some(replaced) = envfile::replace(data, b"FUZZ", &written) {
         let read = envfile::parse(&replaced, &|_| None);

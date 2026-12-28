@@ -128,7 +128,7 @@ fn convert_to(ty: Type, raw: &Raw) -> Option<Value> {
         }),
         Raw::Int(i) => Some(match ty {
             Type::Bool => Value::Bool(*i != 0),
-            // To the nearest float, as Python's float() of an int.
+            // To the nearest float, as Python's `float()` of an int.
             #[allow(clippy::cast_precision_loss)]
             Type::Float => Value::Float(*i as f64),
             Type::String => Value::Str(i.to_string()),
@@ -325,7 +325,7 @@ impl Config {
             written: BTreeMap::new(),
             cache: pass::Cache::default(),
         };
-        // A key written twice ("a.b" and b in [a]) is the setting its first one says.
+        // A key written twice (`"a.b"` and `b` in `[a]`) is the setting its first one says.
         for (key, setting) in flat {
             config.settings.entry(key).or_insert(setting);
         }

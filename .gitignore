@@ -5,7 +5,7 @@
 __pycache__/
 *.egg-info/
 /target/
-# audit/ is committed: the results of the security audit. Not the locks of the runs
+# `audit/` is committed: the results of the security audit. Not the locks of the runs
 # in progress, nor what an interrupted one left.
 /audit/lock
 /audit/budget

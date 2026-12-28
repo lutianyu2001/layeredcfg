@@ -77,7 +77,7 @@ def test_the_layers_through_the_environment_and_the_files(defaults, tmp_path, mo
     mine = tmp_path / ".env.local"
     mine.write_text("APP_SERVER_PORT=9002\n")
     monkeypatch.delenv("APP_SERVER_PORT", raising=False)
-    config = make(defaults, files=[near, None, mine], environ=None)  # None: os.environ
+    config = make(defaults, files=[near, None, mine], environ=None)  # `None`: `os.environ`
     assert config.server.port == 9002 and config.source("server.port") == "file"
     assert config.quota.hosts == ["a.lan", "b.lan"]
     monkeypatch.setenv("APP_SERVER_PORT", "9003")
@@ -187,7 +187,7 @@ def test_a_secret_value_is_kept_out_of_the_messages(defaults):
     with pytest.raises(InvalidValue, match=r"^invalid value for server.port: \*\*\* \(expected int\)$") as raised:
         config.set("server.port", object())
     assert raised.value.__context__ is None
-    # A message of one's own is given *** as text.
+    # A message of one's own is given `***` as text.
     config = make(defaults, secret={"server.port"}, messages={"invalid_value": lambda key, raw, expected: raw.lower()})
     with pytest.raises(InvalidValue, match=r"^\*\*\*$"):
         config.set("server.port", "84x0")
@@ -246,7 +246,7 @@ def test_bad_defaults_and_settings_that_do_not_exist_are_refused(tmp_path):
     good.write_text(DEFAULTS)
     with pytest.raises(UnknownKey):
         Config(good, secret={"no.such"})
-    # Paths as bytes too, as os.fspath gives them.
+    # Paths as bytes too, as `os.fspath` gives them.
     assert Config(os.fsencode(good)).server.port == 8420
 
 

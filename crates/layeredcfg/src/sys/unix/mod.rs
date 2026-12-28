@@ -34,7 +34,7 @@ pub(crate) fn home(user: &[u8], environment: &Environment) -> Option<Vec<u8>> {
             None => passwd::home(passwd::current()),
         }
     } else {
-        // A name that is not UTF-8 is no user's here, as Python's pwd module takes only text.
+        // A name that is not UTF-8 is no user's here, as Python's `pwd` module takes only text.
         std::str::from_utf8(user).ok().and_then(|name| passwd::home_of_name(name.as_bytes()))
     }?;
     while home.len() > 1 && home.last() == Some(&b'/') {
