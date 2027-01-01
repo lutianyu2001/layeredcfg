@@ -35,7 +35,7 @@ Repository = "https://github.com/lutianyu2001/layeredcfg"
 Issues = "https://github.com/lutianyu2001/layeredcfg/issues"
 Security = "https://github.com/lutianyu2001/layeredcfg/blob/main/SECURITY.md"
 
-# The version is the Cargo workspace's (`Cargo.toml`).
+# The version is the Cargo workspace's (Cargo.toml).
 [tool.maturin]
 manifest-path = "crates/layeredcfg-python/Cargo.toml"
 python-source = "python"

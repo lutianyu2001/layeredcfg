@@ -940,13 +940,13 @@ impl Config {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
             Err(error) => {
                 let why = files::os_message(&error);
-                return Err(Error::new(ErrorKind::Io, key, format!("cannot read `{}`: {why}", target.display())));
+                return Err(Error::new(ErrorKind::Io, key, format!("cannot read \"{}\": {why}", target.display())));
             }
         };
         let name = OsString::from(self.variable(key));
         let text = typed.to_string();
         let cannot = |why: &str| {
-            Error::new(ErrorKind::Io, key, format!("cannot write `{key}` into `{}`: {why}", target.display()))
+            Error::new(ErrorKind::Io, key, format!("cannot write `{key}` into \"{}\": {why}", target.display()))
         };
         if !envfile::parse(&[name.as_encoded_bytes(), b"=x"].concat(), &|_| None)
             .iter()

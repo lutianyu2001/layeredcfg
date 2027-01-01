@@ -11,7 +11,7 @@ version = "0.3.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/lutianyu2001/layeredcfg"
-# The oldest Rust the crates build and pass their tests with (let chains); `rust-toolchain.toml` pins the
+# The oldest Rust the crates build and pass their tests with (let chains); rust-toolchain.toml pins the
 # one this repository is worked on with.
 rust-version = "1.88"
 

@@ -127,7 +127,7 @@ def test_problems_say_what_is_wrong_and_where_it_is_written(defaults, tmp_path):
         "server.port": "invalid value for `server.port`: '84x0' (expected int), written in the environment variable "
                        "`APP_SERVER_PORT`",
         "notify.enabled": "invalid value for `notify.enabled`: 'maybe' (expected bool), written in `APP_NOTIFY_ENABLED` of "
-                          "`.env.local`",
+                          '".env.local"',
     }
 
 
@@ -142,7 +142,7 @@ def test_values_given_by_hand_are_said_to_be_in_the_write_file_and_nothing_is_re
     assert core.path("log.dir") == Path("data/logs")  # no root: still relative
     config = Config(defaults, write_file=tmp_path / "w.env", environ={})
     config.set_file_values({"SERVER_PORT": "y"})
-    assert config.problems()["server.port"].endswith("written in `SERVER_PORT` of `w.env`")
+    assert config.problems()["server.port"].endswith('written in `SERVER_PORT` of "w.env"')
 
 
 def test_messages_can_be_given_in_a_program_s_own_words(defaults, tmp_path):
@@ -335,7 +335,7 @@ def test_a_snapshot_keeps_which_file_each_value_came_from(defaults, tmp_path):
     saved = config.snapshot()
     config.set_file_values({})
     config.restore(saved)
-    assert config.problems()["server.port"].endswith("of `a.env`")
+    assert config.problems()["server.port"].endswith('of "a.env"')
 
 
 def test_the_user_files_lie_between_the_defaults_and_the_env_style_files(defaults, tmp_path):

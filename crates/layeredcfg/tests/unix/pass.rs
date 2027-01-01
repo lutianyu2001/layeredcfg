@@ -344,31 +344,31 @@ fn each_way_pass_can_fail_is_its_own_error_with_the_setting_the_entry_and_what_p
     let program = fake_pass().display();
     assert_eq!(
         error.reason(),
-        Some(&*format!("`{program}` exited with status 1: Error: missing/x is not in the password store."))
+        Some(&*format!("\"{program}\" exited with status 1: Error: missing/x is not in the password store."))
     );
     // What pass wrote is one line in the message: its control characters are spaces.
     let error = fail("missing/\x1b[31mred\t");
     assert_eq!(
         error.reason(),
-        Some(&*format!("`{program}` exited with status 1: Error: missing/ [31mred  is not in the password store."))
+        Some(&*format!("\"{program}\" exited with status 1: Error: missing/ [31mred  is not in the password store."))
     );
     let error = fail("app/killed");
     assert_eq!(error.pass_failure(), Some(PassFailure::Failed));
-    assert_eq!(error.reason(), Some(&*format!("`{program}` was stopped by signal 9")));
+    assert_eq!(error.reason(), Some(&*format!("\"{program}\" was stopped by signal 9")));
     let error = fail("app/latin1");
     assert_eq!(error.pass_failure(), Some(PassFailure::NotUtf8));
-    assert_eq!(error.reason(), Some(&*format!("what `{program}` wrote is not UTF-8")));
+    assert_eq!(error.reason(), Some(&*format!("what \"{program}\" wrote is not UTF-8")));
     // The program is killed at the timeout, also while a process it started holds its output open.
     let started = Instant::now();
     let error = fail_in(&impatient, "app/slow");
     assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
     assert_eq!(error.pass_failure(), Some(PassFailure::TimedOut));
-    assert_eq!(error.reason(), Some(&*format!("`{program}` did not end within 0.3 s and was killed")));
+    assert_eq!(error.reason(), Some(&*format!("\"{program}\" did not end within 0.3 s and was killed")));
     let missing = parse(Options { pass_program: "/nonexistent/pass".into(), ..options(&environment) });
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://app/token");
     let error = missing.get("notify.token").unwrap_err();
     assert_eq!(error.pass_failure(), Some(PassFailure::NotStarted));
-    assert_eq!(error.reason(), Some("cannot run `/nonexistent/pass`: No such file or directory"));
+    assert_eq!(error.reason(), Some("cannot run \"/nonexistent/pass\": No such file or directory"));
     // Also when it closes its output and goes on; one that ends in time after that gives what it wrote.
     assert_eq!(fail_in(&impatient, "app/closes").pass_failure(), Some(PassFailure::TimedOut));
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://app/lingers");

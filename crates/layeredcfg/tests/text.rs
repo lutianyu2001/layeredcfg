@@ -52,7 +52,7 @@ fn floats_are_read_as_python_float_reads_them() {
     }
 }
 
-// Beyond ASCII, without `set_beyond_ascii` (`tests/beyond_ascii.rs` gives one): whitespace is Unicode's and no digit
+// Beyond ASCII, without `set_beyond_ascii` (tests/beyond_ascii.rs gives one): whitespace is Unicode's and no digit
 // is.
 #[test]
 fn whitespace_beyond_ascii_is_unicodes_and_digits_are_ascii() {

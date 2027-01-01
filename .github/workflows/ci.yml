@@ -1,5 +1,5 @@
 # CI of the Rust code, and of the Python bindings where there are any: the checks and tests, on a
-# push to `main` and on a pull request. `release.yml` runs it through `workflow_call` before it
+# push to main and on a pull request. release.yml runs it through `workflow_call` before it
 # builds a release. It holds no secret, can write nothing, and restores no cache, so what a release
 # waits for is built from scratch.
 name: CI
@@ -17,7 +17,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # `rust-toolchain.toml` names the toolchain with its `rustfmt` and `clippy`, which `rustup`
+  # rust-toolchain.toml names the toolchain with its `rustfmt` and `clippy`, which `rustup`
   # installs on first use.
   lint:
     runs-on: ubuntu-24.04
@@ -53,7 +53,7 @@ jobs:
         run: cargo clippy --locked -p layeredcfg -p layeredcfg-python --all-targets -- -D warnings
 
   # Per project: the tests again on musl, for code that calls into the C library (the password
-  # lookup of `crates/layeredcfg/src/sys/unix/passwd.rs`); the wheels are built for musllinux too.
+  # lookup of crates/layeredcfg/src/sys/unix/passwd.rs); the wheels are built for musllinux too.
   musl:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

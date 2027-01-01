@@ -146,7 +146,7 @@ def test_each_way_pass_can_fail_is_a_pass_error_with_the_entry_and_what_pass_sai
 
     error = fail("missing/x")
     assert error.failure == "failed"
-    assert error.reason == f"`{fake_pass}` exited with status 1: Error: missing/x is not in the password store."
+    assert error.reason == f'"{fake_pass}" exited with status 1: Error: missing/x is not in the password store.'
     assert fail("app/latin1").failure == "not_utf8"
     for entry in ["", "-x", "a\nb", "a\x00b"]:
         assert fail(entry).failure == "bad_entry"

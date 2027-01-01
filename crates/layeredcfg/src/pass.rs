@@ -78,7 +78,7 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| {
-            Failure::new(PassFailure::NotStarted, format!("cannot run `{name}`: {}", os_message(&error)))
+            Failure::new(PassFailure::NotStarted, format!("cannot run \"{name}\": {}", os_message(&error)))
         })?;
     let output = match collect(&mut child, deadline) {
         Ok(output) => output,
@@ -102,7 +102,7 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
                 stop(&mut child);
                 return Err(Failure::new(
                     PassFailure::Failed,
-                    format!("cannot wait for `{name}`: {}", os_message(&error)),
+                    format!("cannot wait for \"{name}\": {}", os_message(&error)),
                 ));
             }
         }
@@ -120,22 +120,22 @@ pub(crate) fn read(program: &OsStr, entry: &OsStr, timeout: Duration) -> Result<
         ));
     }
     String::from_utf8(stdout)
-        .map_err(|_| Failure::new(PassFailure::NotUtf8, format!("what `{name}` wrote is not UTF-8")))
+        .map_err(|_| Failure::new(PassFailure::NotUtf8, format!("what \"{name}\" wrote is not UTF-8")))
 }
 
 fn timed_out(name: &str, timeout: Duration) -> Failure {
     Failure::new(
         PassFailure::TimedOut,
-        format!("`{name}` did not end within {} s and was killed", timeout.as_secs_f64()),
+        format!("\"{name}\" did not end within {} s and was killed", timeout.as_secs_f64()),
     )
 }
 
 /// How the program ended: its exit status, or the signal that stopped it.
 fn ended(name: &str, status: ExitStatus) -> String {
     match (status.code(), crate::sys::signal(status)) {
-        (Some(code), _) => format!("`{name}` exited with status {code}"),
-        (None, Some(signal)) => format!("`{name}` was stopped by signal {signal}"),
-        (None, None) => format!("`{name}` failed"),
+        (Some(code), _) => format!("\"{name}\" exited with status {code}"),
+        (None, Some(signal)) => format!("\"{name}\" was stopped by signal {signal}"),
+        (None, None) => format!("\"{name}\" failed"),
     }
 }
 

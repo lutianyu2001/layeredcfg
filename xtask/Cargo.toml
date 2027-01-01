@@ -8,14 +8,14 @@ publish = false
 description = "The security audit: cargo xtask <task> (see SECURITY.md)"
 
 # Only crates already among the project's normal dependencies, with the features these need,
-# so that the tasks add nothing to `Cargo.lock`, `vendor/` or what `cargo vet` covers: each with
+# so that the tasks add nothing to Cargo.lock, vendor/ or what `cargo vet` covers: each with
 # only the features the code needs, since defaults could bring in crates. Per project: the
-# versions in `Cargo.lock`; a crate not there is replaced by code of xtask's own or the
+# versions in Cargo.lock; a crate not there is replaced by code of xtask's own or the
 # system's `curl`.
 [dependencies]
-# Per project: neither `serde_json` nor `ureq` is among them, nor `toml` with `display` and `serde`:
-# `src/json.rs` reads JSON, the system's `curl` does the HTTP, and TOML files are hashed as git
-# hashes them (`digest.rs`).
+# Per project: neither serde_json nor ureq is among them, nor toml with `display` and serde:
+# src/json.rs reads JSON, the system's `curl` does the HTTP, and TOML files are hashed as git
+# hashes them (digest.rs).
 proc-macro2 = { version = "1.0.107", default-features = false }
 
 [lints.rust]
