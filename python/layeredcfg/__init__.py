@@ -221,7 +221,7 @@ class Config:
     # -- the settings
 
     def __getattr__(self, name: str) -> Any:
-        if name.startswith("_"):
+        if name.startswith('_'):
             raise AttributeError(name)
         return self._resolve(name)
 
@@ -229,7 +229,7 @@ class Config:
         if self._core.has(dotted):
             return self.get(dotted)
         if self._core.is_section(dotted):
-            return Section(self, dotted + ".")
+            return Section(self, dotted + '.')
         raise AttributeError(self._message("unknown_key", key=dotted))
 
     def keys(self) -> list[str]:

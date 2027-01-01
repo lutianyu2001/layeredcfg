@@ -308,7 +308,7 @@ fn a_reference_written_wrongly_is_an_error_and_a_problem_found_without_running_p
     environment.set("APP_NOTIFY_TOKEN", "ref+pass://-x");
     assert_eq!(
         config.get("notify.token").unwrap_err().message(),
-        "cannot read `notify.token` from the pass entry \"-x\": no entry has such a name (empty, beginning with `-`, \
+        "cannot read `notify.token` from the pass entry \"-x\": no entry has such a name (empty, beginning with '-', \
          or with a NUL or a line break)"
     );
     environment.remove("APP_NOTIFY_TOKEN");

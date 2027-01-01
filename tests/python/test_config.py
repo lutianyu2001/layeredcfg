@@ -99,13 +99,13 @@ def test_a_value_that_does_not_convert_is_an_error_with_what_and_where(defaults)
     with pytest.raises(ValueError):
         config.set("notify.enabled", "ture")
     with pytest.raises(FileOnlyKey, match="`log.max_mib` cannot be set on the command line: set `APP_LOG_MAX_MIB` in"):
-        config.set("log.max_mib", "1")
+        config.set("log.max_mib", '1')
     # Values of Python types are converted as Python converts them.
     config.set("server.port", 2.7)
     config.set("server.host", True)
-    config.set("quota.hosts", ("a", " b "))
+    config.set("quota.hosts", ('a', " b "))
     config.set("log.dir", Path("/var/log"))
-    assert (config.server.port, config.server.host, config.quota.hosts, config.log.dir) == (2, "True", ["a", "b"], "/var/log")
+    assert (config.server.port, config.server.host, config.quota.hosts, config.log.dir) == (2, "True", ['a', 'b'], "/var/log")
 
 
 def test_overrides_are_text_that_sets_them_again_in_the_order_first_set(defaults):
@@ -137,11 +137,11 @@ def test_values_given_by_hand_are_said_to_be_in_the_write_file_and_nothing_is_re
     from layeredcfg import _core
 
     core = _core.Config(str(defaults), files=[str(tmp_path / "x.env")], get=lambda name: None)
-    core.set_file_values({"SERVER_PORT": "x"})
-    assert core.problems() == [("server.port", "file", "SERVER_PORT", tmp_path / "x.env", "x", "int", "invalid_value", None, None, None)]
+    core.set_file_values({"SERVER_PORT": 'x'})
+    assert core.problems() == [("server.port", "file", "SERVER_PORT", tmp_path / "x.env", 'x', "int", "invalid_value", None, None, None)]
     assert core.path("log.dir") == Path("data/logs")  # no root: still relative
     config = Config(defaults, write_file=tmp_path / "w.env", environ={})
-    config.set_file_values({"SERVER_PORT": "y"})
+    config.set_file_values({"SERVER_PORT": 'y'})
     assert config.problems()["server.port"].endswith('written in `SERVER_PORT` of "w.env"')
 
 
@@ -153,11 +153,11 @@ def test_messages_can_be_given_in_a_program_s_own_words(defaults, tmp_path):
         "not_persisted": lambda key, allowed_keys, **_: f"{key} 不能改（能改的：{'、'.join(allowed_keys)}）",
         "problem_env": "{error}，写在环境变量 {variable} 里",
     }
-    config = make(defaults, files=[tmp_path / ".env.local"], messages=words, environ={"APP_SERVER_PORT": "x"})
+    config = make(defaults, files=[tmp_path / ".env.local"], messages=words, environ={"APP_SERVER_PORT": 'x'})
     with pytest.raises(KeyError, match="未知的配置项: no.such"):
         config.get("no.such")
     with pytest.raises(ValueError, match=r"配置项 log.max_mib 不能用命令行参数修改，请在 .env.local 里设置 APP_LOG_MAX_MIB"):
-        config.set("log.max_mib", "1")
+        config.set("log.max_mib", '1')
     with pytest.raises(KeyError, match="server.port 不能改（能改的：quota.ratio）"):
         config.persist("server.port", 1)
     assert config.problems() == {"server.port": "配置项 server.port 的值无效: 'x'（应为 int），写在环境变量 APP_SERVER_PORT 里"}
@@ -252,18 +252,18 @@ def test_bad_defaults_and_settings_that_do_not_exist_are_refused(tmp_path):
 
 def test_a_file_is_found_upwards(tmp_path, monkeypatch):
     (tmp_path / ".env.local").write_text("A=1\n")
-    (tmp_path / "a" / "b").mkdir(parents=True)
-    assert find_upward(".env.local", tmp_path / "a" / "b") == tmp_path / ".env.local"
-    monkeypatch.chdir(tmp_path / "a")
+    (tmp_path / 'a' / 'b').mkdir(parents=True)
+    assert find_upward(".env.local", tmp_path / 'a' / 'b') == tmp_path / ".env.local"
+    monkeypatch.chdir(tmp_path / 'a')
     assert find_upward(".env.local") == tmp_path / ".env.local"
     assert find_upward(".no-such-file-anywhere") is None
-    assert os.getcwd() == str(tmp_path / "a")
+    assert os.getcwd() == str(tmp_path / 'a')
 
 
 def test_python_values_are_converted_as_python_converts_them(defaults):
     config = make(defaults)
     assert config.cast("quota.ratio", Decimal("2.5")) == 2.5 and config.cast("quota.ratio", Fraction(1, 2)) == 0.5
-    assert config.cast("server.port", Decimal("7")) == 7 and config.cast("server.port", True) == 1
+    assert config.cast("server.port", Decimal('7')) == 7 and config.cast("server.port", True) == 1
     assert config.cast("notify.enabled", []) is False and config.cast("server.host", None) == "None"
     for key, value in (("server.port", None), ("quota.ratio", None), ("quota.hosts", 5), ("server.port", 2**63),
                        ("server.port", float("nan"))):
@@ -286,9 +286,9 @@ def outcome(function, *args):
 
 def python_bool(text):
     word = text.strip().lower()
-    if word not in ("1", "true", "yes", "on", "0", "false", "no", "off", ""):
+    if word not in ('1', "true", "yes", "on", '0', "false", "no", "off", ""):
         raise ValueError(text)
-    return word in ("1", "true", "yes", "on")
+    return word in ('1', "true", "yes", "on")
 
 
 def test_digits_and_whitespace_beyond_ascii_are_read_as_this_python_reads_them(defaults):
@@ -299,12 +299,12 @@ def test_digits_and_whitespace_beyond_ascii_are_read_as_this_python_reads_them(d
     codes = {zero + k for zero in zeros for k in range(-1, 11)} | {space + k for space in spaces for k in (-1, 0, 1)}
     codes |= {0x7F, 0xB2, 0x180E, 0x200B, 0xFEFF, 0xFF0B, 0xFF0E, 0xFF45}
     for char in (chr(code) for code in sorted(codes) if not 0xD800 <= code <= 0xDFFF):
-        for text in (char, char + "5", "5" + char, "-" + char, char + "_1", "1." + char, char + "e1", char + "on"):
+        for text in (char, char + '5', '5' + char, '-' + char, char + "_1", "1." + char, char + "e1", char + "on"):
             assert outcome(config.cast, "server.port", text) == outcome(int, text), ascii(text)
             assert outcome(config.cast, "quota.ratio", text) == outcome(float, text), ascii(text)
             assert outcome(config.cast, "notify.enabled", text) == outcome(python_bool, text), ascii(text)
-            items = [item.strip() for item in (text + "," + text).split(",") if item.strip()]
-            assert config.cast("quota.hosts", text + "," + text) == items, ascii(text)
+            items = [item.strip() for item in (text + ',' + text).split(',') if item.strip()]
+            assert config.cast("quota.hosts", text + ',' + text) == items, ascii(text)
 
 
 def test_a_file_written_with_full_width_digits_and_spaces_reads_as_python_reads_it(defaults, tmp_path):

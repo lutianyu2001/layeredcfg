@@ -34,7 +34,7 @@ pub(crate) fn valid_entry(entry: &[u8]) -> bool {
 }
 
 pub(crate) const BAD_ENTRY: &str =
-    "no entry has such a name (empty, beginning with `-`, or with a NUL or a line break)";
+    "no entry has such a name (empty, beginning with '-', or with a NUL or a line break)";
 
 /// The entries read so far, by their names, for the life of a configuration. Its clones start with what it has.
 #[derive(Default)]

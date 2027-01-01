@@ -75,7 +75,7 @@ def test_a_text_setting_takes_its_value_from_the_entries_it_refers_to(defaults, 
 
 
 def test_pass_is_looked_up_on_path_by_default(defaults, fake_pass, monkeypatch):
-    monkeypatch.setenv("PATH", f"{fake_pass.parent}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.setenv("PATH", f'{fake_pass.parent}{os.pathsep}{os.environ.get("PATH", "")}')
     config = Config(defaults, prefix="APP_", environ={"APP_NOTIFY_TOKEN": "ref+pass://app/token"})
     assert config.notify.token == "secret-token"
 
@@ -110,7 +110,7 @@ def test_a_reference_written_wrongly_is_an_error_and_a_problem_found_without_run
     config = Config(defaults, prefix="APP_", environ=environ, pass_program=tmp_path / "nonexistent")
     assert config.problems() == {
         "server.host": "cannot read `server.host` from the pass entry '-x': no entry has such a name (empty, beginning "
-        "with `-`, or with a NUL or a line break), written in the environment variable `APP_SERVER_HOST`",
+        "with '-', or with a NUL or a line break), written in the environment variable `APP_SERVER_HOST`",
         "notify.token": "cannot read `notify.token` from pass: a `{ref+pass://` in it is never closed by `}`, written in the "
         "environment variable `APP_NOTIFY_TOKEN`",
     }
@@ -221,7 +221,7 @@ def test_a_fragment_takes_a_line_by_its_number_or_a_field_by_its_name(defaults, 
     environ["APP_SERVER_HOST"] = "{ref+pass://db/app#username}{ref+pass://a#b#1}"
     assert config.references("server.host") == ["db/app#username", "a#b#1"]
     for value, failure, fragment, reason in [
-        ("ref+pass://db/app#5", "no_line", "5", "it has no line 5"),
+        ("ref+pass://db/app#5", "no_line", '5', "it has no line 5"),
         ("ref+pass://db/app#password", "no_field", "password", 'it has no field "password"'),
     ]:
         environ["APP_SERVER_HOST"] = value
@@ -246,7 +246,7 @@ def test_a_fragment_that_is_no_line_number_or_field_is_a_problem_found_without_r
         "notify.token": f"cannot read `notify.token` from the pass entry 'db/app': `#` {reason}, written in the "
         "environment variable `APP_NOTIFY_TOKEN`",
     }
-    for fragment in ["0", "01", ""]:
+    for fragment in ['0', "01", ""]:
         with pytest.raises(PassError) as raised:
             config.set("server.host", f"ref+pass://db/app#{fragment}")
         assert raised.value.failure == "bad_fragment" and raised.value.fragment == fragment
