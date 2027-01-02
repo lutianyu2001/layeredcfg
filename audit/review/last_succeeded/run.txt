@@ -1,6 +1,0 @@
-result: succeeded
-started: 2026-12-20 17:21 UTC
-seconds: 0
-commit: c70778be379c6da583a5861c1c143d23ea31c596
-args: 
-tools: 

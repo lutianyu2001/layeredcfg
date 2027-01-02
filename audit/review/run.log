@@ -1,5 +1,2 @@
-crates/layeredcfg/src/sys/unix/passwd.rs: changed since its review in audit/reviews/passwd.md
-
-Once the code is reviewed, put these lines in the header of a review in audit/reviews/ (a new one, audit/reviews/<name>.md, also has `- reviewer: `, `- date: ` and `- commit: ` lines, then the findings):
-- file: crates/layeredcfg/src/sys/unix/passwd.rs sha256:ce199787d5a6f7e5505865b52ffb0e1fb9111f10cae58839c584ca81d4fd511c
-xtask: review: failed: a problem with the reviews (see above)
+each file that wants a review is reviewed as it is (1)
+xtask: review: succeeded
