@@ -1,6 +1,6 @@
-result: failed: no module to test: list them in xtask/src/tasks/miri.rs
-started: 2027-01-02 00:59 UTC
-seconds: 0
-commit: d9f3bc4e2ff28307a153dbdf560605df4d7476b1
+result: succeeded
+started: 2027-01-02 05:11 UTC
+seconds: 293
+commit: 7d3c9f4f4d1dcc2c4a02c82273f9df7a208c5870
 args: 
 tools: nightly-2026-10-28

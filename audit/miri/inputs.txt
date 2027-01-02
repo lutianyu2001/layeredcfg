@@ -34,5 +34,5 @@ be6d93cff19ddcbe6fc029a71a99e1fe6289fd17	pixi.toml
 6a8ebb8498abf3438db1a46fd900f31ae9b0bd7a	xtask/Cargo.toml
 bac1f09af1b6978c935e3ee7f0a83f7ec8322851	xtask/src/main.rs
 6c19c1cd0127dcf163aeef5434d6ccad4e9f5451	xtask/src/run.rs
-4b86a4e1b197d99b5a23657e0c767c2f054a5342	xtask/src/tasks/miri.rs
+c98e5a0cc78f99bb6761910743140104984b297a	xtask/src/tasks/miri.rs
 033c246de2a4713ad2ee945bf6653d931425733f	xtask/src/tasks/mod.rs
