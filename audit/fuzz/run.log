@@ -16,8 +16,8 @@ $ cargo +nightly-2026-10-28 fuzz build
 [1m[92m   Compiling[0m layeredcfg v0.3.1 (./crates/layeredcfg)
 [1m[92m   Compiling[0m libfuzzer-sys v0.4.13
 [1m[92m   Compiling[0m layeredcfg-fuzz v0.0.0 (./fuzz)
-[1m[92m    Finished[0m `release` profile [optimized + debuginfo] target(s) in 23.25s
-$ /proc/5292/exe __fuzz-targets ./audit/.running/fuzz 14400 3 config envfile numbers
+[1m[92m    Finished[0m `release` profile [optimized + debuginfo] target(s) in 23.92s
+$ /proc/5291/exe __fuzz-targets ./audit/.running/fuzz 14400 3 config envfile numbers
 $ cargo +nightly-2026-10-28 fuzz run config -- -max_total_time=14400 -rss_limit_mb=2048 -malloc_limit_mb=1024 -timeout=10 > fuzz-config.log
 $ cargo +nightly-2026-10-28 fuzz run envfile -- -max_total_time=14400 -rss_limit_mb=2048 -malloc_limit_mb=1024 -timeout=10 > fuzz-envfile.log
 $ cargo +nightly-2026-10-28 fuzz run numbers -- -max_total_time=14400 -rss_limit_mb=2048 -malloc_limit_mb=1024 -timeout=10 > fuzz-numbers.log
